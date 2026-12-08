@@ -1,0 +1,119 @@
+{
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          },
+          {
+            "key": "service.version",
+            "value": {
+              "stringValue": "1.2.3"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "box1"
+            }
+          },
+          {
+            "key": "process.pid",
+            "value": {
+              "intValue": "4242"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "6f1c0b8e-0000-4000-8000-000000000001"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "go"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.30.0"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "fixture",
+            "version": "1"
+          },
+          "metrics": [
+            {
+              "name": "http.server.requests",
+              "unit": "{request}",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "attributes": [
+                      {
+                        "key": "http.route",
+                        "value": {
+                          "stringValue": "/a"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1789999400000000000",
+                    "timeUnixNano": "1790000011000000000",
+                    "asInt": "130"
+                  }
+                ],
+                "aggregationTemporality": 2,
+                "isMonotonic": true
+              }
+            },
+            {
+              "name": "rpc.duration",
+              "unit": "ms",
+              "histogram": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "1789999400000000000",
+                    "timeUnixNano": "1790000011000000000",
+                    "count": "6",
+                    "sum": 2060,
+                    "bucketCounts": [
+                      "2",
+                      "3",
+                      "0",
+                      "1"
+                    ],
+                    "explicitBounds": [
+                      10,
+                      100,
+                      1000
+                    ],
+                    "min": 1,
+                    "max": 5000
+                  }
+                ],
+                "aggregationTemporality": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

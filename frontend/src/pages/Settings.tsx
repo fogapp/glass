@@ -9,12 +9,14 @@ import { Notifications } from "@/components/settings/Notifications";
 import { FogSettings } from "@/components/settings/FogSettings";
 import { Passkeys } from "@/components/settings/Passkeys";
 import { Retention } from "@/components/settings/Retention";
+import { TriageSettings } from "@/components/settings/TriageSettings";
 import { Users } from "@/components/settings/Users";
 
 const SECTIONS = [
   { key: "apps", label: "Apps & keys" },
   { key: "fog", label: "Fog" },
   { key: "notifications", label: "Notifications" },
+  { key: "triage", label: "Triage" },
   { key: "retention", label: "Retention & storage" },
   { key: "people", label: "People" },
   { key: "tokens", label: "API tokens" },
@@ -54,6 +56,7 @@ export function Settings() {
         {active === "apps" ? <AppsAndKeys /> : null}
         {active === "fog" ? <FogSettings /> : null}
         {active === "notifications" ? <Notifications /> : null}
+        {active === "triage" ? <TriageSettings /> : null}
         {active === "retention" ? <Retention /> : null}
         {active === "people" ? <Users /> : null}
         {active === "tokens" ? <ApiTokens /> : null}

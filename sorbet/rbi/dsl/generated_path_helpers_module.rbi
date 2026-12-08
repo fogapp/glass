@@ -52,6 +52,15 @@ module GeneratedPathHelpersModule
   def api_v1_dashboards_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def api_v1_device_authorization_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def api_v1_device_authorizations_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def api_v1_devop_submission_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def api_v1_events_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
@@ -112,6 +121,9 @@ module GeneratedPathHelpersModule
   def api_v1_trace_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def api_v1_triage_devop_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def api_v1_triage_dismissal_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
@@ -133,7 +145,16 @@ module GeneratedPathHelpersModule
   def api_v1_webauthn_credentials_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def api_v2_write_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def approve_api_v1_device_authorization_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def backup_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def deny_api_v1_device_authorization_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
   def evaluate_api_v1_monitor_path(*args); end
@@ -157,6 +178,9 @@ module GeneratedPathHelpersModule
   def ingest_batch_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def ingest_otlp_v1_metrics_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def mcp_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
@@ -170,6 +194,9 @@ module GeneratedPathHelpersModule
 
   sig { params(args: T.untyped).returns(String) }
   def oidc_start_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def ping_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
   def rails_health_check_path(*args); end
@@ -205,5 +232,14 @@ module GeneratedPathHelpersModule
   def test_ntfy_api_v1_app_setting_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def think_models_api_v1_app_setting_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def token_api_v1_device_authorizations_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def widgets_api_v1_dashboard_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def write_path(*args); end
 end

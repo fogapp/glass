@@ -6,12 +6,14 @@
 FROM node:24-slim AS console_build
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./frontend/
-RUN cd frontend && npm ci
+# The npm cache stays on fog's builder between builds (never in the image):
+# a changed lockfile downloads only what changed.
+RUN --mount=type=cache,target=/root/.npm cd frontend && npm ci
 COPY frontend ./frontend
 RUN cd frontend && npm run build
 
 # ---- Stage 2: base runtime ---------------------------------------------------
-FROM ruby:3.4.2-slim AS base
+FROM ruby:3.4.12-slim-bookworm AS base
 WORKDIR /rails
 
 ENV RAILS_ENV=production \
@@ -52,7 +54,10 @@ COPY Gemfile Gemfile.lock ./
 # subdirectory's contents.
 COPY vendor ./vendor
 COPY clients/ruby ./clients/ruby
-RUN bundle install && \
+# Downloaded gems stay on fog's builder between builds (never in the image):
+# a changed Gemfile.lock downloads only the gems that changed.
+RUN --mount=type=cache,target=/var/cache/bundler,sharing=locked \
+    BUNDLE_USER_CACHE=/var/cache/bundler BUNDLE_GLOBAL_GEM_CACHE=true bundle install && \
     rm -rf ~/.bundle "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
     bundle exec bootsnap precompile --gemfile
 
@@ -67,14 +72,18 @@ RUN echo "${GIT_REV}" > /rails/REVISION
 
 # ---- Stage 4: final ----------------------------------------------------------
 FROM base
-COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
-COPY --from=build /rails /rails
-
 # Non-root; uid 1000 matches the `owner` on fog's managed volumes.
+# The user and the directories it writes come first, in a layer no commit
+# changes. tmp arrives already owned by rails: it holds bootsnap's cache,
+# thousands of files, and a chown -R after the COPY had overlayfs copy every
+# one of them up again, a minute or more on every deploy.
 RUN groupadd --system --gid 1000 rails && \
     useradd rails --uid 1000 --gid 1000 --create-home --shell /bin/bash && \
     mkdir -p /rails/storage /rails/log /rails/tmp && \
-    chown -R rails:rails /rails/log /rails/tmp /rails/storage
+    chown rails:rails /rails/log /rails/tmp /rails/storage
+COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
+COPY --from=build --exclude=log --exclude=tmp --exclude=storage /rails /rails
+COPY --from=build --chown=rails:rails /rails/tmp /rails/tmp
 USER 1000:1000
 
 EXPOSE 80

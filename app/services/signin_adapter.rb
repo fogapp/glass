@@ -71,6 +71,17 @@ class SigninAdapter
     user.update!(role: role)
   end
 
+  # Every sign-in: the name and picture are fog's (fog:docs/signin-contract.md
+  # › Profile), so a rename or a new picture there shows here after the next
+  # sign-in. A blank name keeps the one Glass has; no picture means initials.
+  sig { params(user: User, identity: FogClient::Signin::Identity).void }
+  def refresh_profile!(user, identity)
+    name = identity.name
+    user.name = name if name.present?
+    user.avatar_url = identity.picture
+    user.save! if user.changed?
+  end
+
   sig { params(user: User, identity: FogClient::Signin::Identity).returns(String) }
   def start_session!(user, identity)
     session = ApiSession.generate!(user: user, device: "fog", oidc_sid: identity.sid, expires_at: ApiSession::FOG_TTL.from_now)

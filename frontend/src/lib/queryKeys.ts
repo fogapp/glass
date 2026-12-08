@@ -47,6 +47,7 @@ export const keys = {
     all: ["settings"] as const,
     detail: () => [...keys.settings.all, "detail"] as const,
     storage: () => [...keys.settings.all, "storage"] as const,
+    thinkModels: () => [...keys.settings.all, "think-models"] as const,
   },
   status: {
     all: ["status"] as const,
@@ -58,7 +59,7 @@ export const keys = {
   },
   triage: {
     all: ["triage"] as const,
-    list: (from: number, to: number, app: string) => [...keys.triage.all, "list", { from, to, app }] as const,
+    list: (from: number, to: number, app: string, kind = "") => [...keys.triage.all, "list", { from, to, app, kind }] as const,
     detail: (id: string, from: number, to: number) => [...keys.triage.all, "detail", id, { from, to }] as const,
   },
   /** Telemetry reads: the spec is the key, so identical questions share an answer. */
@@ -92,6 +93,11 @@ export const keys = {
     list: () => [...keys.monitors.all, "list"] as const,
     detail: (id: string) => [...keys.monitors.all, "detail", id] as const,
     incidents: () => [...keys.monitors.all, "incidents"] as const,
+  },
+  devop: {
+    all: ["devop"] as const,
+    submission: (app: string, ts: number, mark: string) => [...keys.devop.all, "submission", { app, ts, mark }] as const,
+    finding: (id: string) => [...keys.devop.all, "finding", id] as const,
   },
   profiles: {
     all: ["profiles"] as const,

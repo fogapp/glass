@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -88,6 +88,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
     t.string "ntfy_url"
     t.jsonb "retention_days", default: {}, null: false
     t.datetime "updated_at", null: false
+    t.string "triage_embedding_model"
     t.index "(true)", name: "index_app_settings_singleton", unique: true
   end
 
@@ -120,6 +121,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
     t.datetime "updated_at", null: false
     t.jsonb "widgets", default: [], null: false
     t.index ["household_id"], name: "index_dashboards_on_household_id"
+  end
+
+  create_table "device_authorizations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "household_id", null: false
+    t.string "user_code", null: false
+    t.string "device_code_digest", null: false
+    t.string "client", null: false
+    t.string "device", null: false
+    t.string "app_slug", null: false
+    t.string "status", default: "pending", null: false
+    t.uuid "decided_by_id"
+    t.uuid "ingest_key_id"
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["decided_by_id"], name: "index_device_authorizations_on_decided_by_id"
+    t.index ["device_code_digest"], name: "index_device_authorizations_on_device_code_digest", unique: true
+    t.index ["household_id"], name: "index_device_authorizations_on_household_id"
+    t.index ["ingest_key_id"], name: "index_device_authorizations_on_ingest_key_id"
+    t.index ["user_code"], name: "index_device_authorizations_on_user_code", unique: true
   end
 
   create_table "fog_integrations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -249,6 +270,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
     t.index ["user_id"], name: "index_triage_dismissals_on_user_id"
   end
 
+  create_table "triage_signatures", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "household_id", null: false
+    t.string "label", null: false
+    t.string "family", null: false
+    t.string "model"
+    t.float "embedding", array: true
+    t.string "cluster"
+    t.datetime "embedded_at"
+    t.datetime "seen_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["household_id", "label"], name: "index_triage_signatures_on_household_id_and_label", unique: true
+    t.index ["household_id"], name: "index_triage_signatures_on_household_id"
+  end
+
   create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.citext "email", null: false
@@ -257,6 +293,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
     t.string "password_digest", null: false
     t.string "role", default: "member", null: false
     t.datetime "updated_at", null: false
+    t.string "avatar_url"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["household_id"], name: "index_users_on_household_id"
   end
@@ -279,6 +316,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
   add_foreign_key "api_tokens", "users", on_delete: :cascade
   add_foreign_key "apps", "households", on_delete: :cascade
   add_foreign_key "dashboards", "households", on_delete: :cascade
+  add_foreign_key "device_authorizations", "households"
+  add_foreign_key "device_authorizations", "ingest_keys"
+  add_foreign_key "device_authorizations", "users", column: "decided_by_id"
   add_foreign_key "fog_integrations", "api_tokens", on_delete: :nullify
   add_foreign_key "fog_integrations", "households", on_delete: :cascade
   add_foreign_key "fog_integrations", "ingest_keys", on_delete: :nullify
@@ -292,6 +332,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
   add_foreign_key "monitors", "households", on_delete: :cascade
   add_foreign_key "triage_dismissals", "households", on_delete: :cascade
   add_foreign_key "triage_dismissals", "users", on_delete: :nullify
+  add_foreign_key "triage_signatures", "households"
   add_foreign_key "users", "households", on_delete: :cascade
   add_foreign_key "webauthn_credentials", "users", on_delete: :cascade
 end

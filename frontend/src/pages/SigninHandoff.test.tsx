@@ -13,7 +13,7 @@ vi.mock("@/api/client", async (original) => ({
 
 const session = {
   token: "t",
-  user: { id: "u", email: "kim.0123456789ab@fog.invalid", name: "Kim", role: "member" as const, household_id: "h" },
+  user: { id: "u", email: "kim.0123456789ab@fog.invalid", name: "Kim", role: "member" as const, household_id: "h", avatar_url: null },
 };
 
 function renderAt(path: string, hash: string) {

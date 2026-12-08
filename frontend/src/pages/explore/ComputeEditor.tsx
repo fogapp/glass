@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { functionNeedsField } from "@/lib/workFields";
+import { Hint } from "@/fog-ui/fog/hint";
 
 const SELECT = "h-7 rounded-[var(--radius-control)] border border-border bg-input px-1.5 font-mono text-xs text-foreground";
 
@@ -44,9 +45,11 @@ export function ComputeEditor({
       {computes.map((compute) => (
         <span key={compute} className="flex items-center gap-1 rounded-[var(--radius-control)] border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-mono text-xs text-foreground">
           {compute}
-          <button type="button" aria-label={`Remove ${compute}`} onClick={() => onChange(computes.filter((entry) => entry !== compute))} className="text-muted hover:text-foreground">
-            <X className="h-3 w-3" aria-hidden />
-          </button>
+          <Hint text="Remove">
+            <button type="button" aria-label={`Remove ${compute}`} onClick={() => onChange(computes.filter((entry) => entry !== compute))} className="text-muted hover:text-foreground">
+              <X className="h-3 w-3" aria-hidden />
+            </button>
+          </Hint>
         </span>
       ))}
       {computes.length === 0 && metricKind ? <span className="font-mono text-xs text-muted">(default for a {metricKind})</span> : null}

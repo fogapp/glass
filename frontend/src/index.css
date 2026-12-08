@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* fog-ui components (managed copies) and this app\'s mapping onto their colours. */
+@import "./fog-ui/theme.css";
+@import "./fog-ui.adapter.css";
 @import "uplot/dist/uPlot.min.css";
 
 /* ---------------------------------------------------------------------------
@@ -10,6 +13,13 @@
    Glass is dark first: an instrument read at night, next to the things it
    watches. The light theme is the override.
 
+   The palette is the icon's: the dark surfaces are its tile (#091313 at the
+   page, #102323 raised), the accent its brushed teal (#63D6D2 on dark,
+   toward #12908E on light, a little deeper there so white text reads on it).
+   The teal sits bluer than positive's green, and the two are never asked to
+   tell one thing from another: status is always positive / warning /
+   negative.
+
    Chart colors are tokens too. The eight categorical slots are the validated
    reference palette (dataviz skill, references/palette.md): assigned in fixed
    order, never cycled — an app keeps its slot for life (App#color_slot). The
@@ -18,22 +28,22 @@
 --------------------------------------------------------------------------- */
 
 @theme static {
-  --color-background: oklch(15% 0.012 255);
-  --color-surface: oklch(18.5% 0.014 255);
-  --color-surface-raised: oklch(23% 0.016 255);
-  --color-foreground: oklch(95% 0.006 255);
-  --color-muted: oklch(66% 0.018 255);
-  --color-border: oklch(29% 0.018 255);
-  --color-input: oklch(21% 0.016 255);
+  --color-background: oklch(17.7% 0.015 196);
+  --color-surface: oklch(20.5% 0.02 196);
+  --color-surface-raised: oklch(24% 0.025 196);
+  --color-foreground: oklch(95% 0.008 195);
+  --color-muted: oklch(67% 0.022 195);
+  --color-border: oklch(30% 0.03 195);
+  --color-input: oklch(22% 0.022 196);
 
-  /* The beacon: alive, primary, now. */
-  --color-primary: oklch(84% 0.11 178);
-  --color-primary-hover: oklch(90% 0.1 178);
-  --color-primary-foreground: oklch(17% 0.02 178);
+  /* The beacon: alive, primary, now. The icon's teal. */
+  --color-primary: oklch(80.9% 0.104 192);
+  --color-primary-hover: oklch(87% 0.09 192);
+  --color-primary-foreground: oklch(17% 0.03 193);
 
   --color-positive: oklch(74% 0.15 152);
   --color-negative: oklch(68% 0.18 25);
-  --color-negative-foreground: oklch(15% 0.012 255);
+  --color-negative-foreground: oklch(17.7% 0.015 196);
   --color-warning: oklch(78% 0.14 75);
 
   /* Categorical series, dark steps. */
@@ -58,8 +68,8 @@
   --color-heat-7: #cde2fb;
 
   /* Chart chrome: hairlines, crosshair, the de-emphasis line. */
-  --color-grid: oklch(26% 0.016 255);
-  --color-crosshair: oklch(60% 0.02 255);
+  --color-grid: oklch(27% 0.024 195);
+  --color-crosshair: oklch(60% 0.024 195);
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
@@ -68,17 +78,24 @@
   --radius-card: 0.5rem;
 }
 
+/* The mark for the surface it sits on (components/layout/BrandMark). */
+:root {
+  --brand-mark: url("./assets/glass-mark-on-dark.svg");
+}
+
 [data-theme="light"] {
-  --color-background: oklch(98.5% 0.003 255);
+  --brand-mark: url("./assets/glass-mark-on-light.svg");
+
+  --color-background: oklch(98.5% 0.004 195);
   --color-surface: oklch(100% 0 0);
-  --color-surface-raised: oklch(96.5% 0.005 255);
-  --color-foreground: oklch(21% 0.02 255);
-  --color-muted: oklch(50% 0.02 255);
-  --color-border: oklch(90% 0.008 255);
+  --color-surface-raised: oklch(96.5% 0.007 195);
+  --color-foreground: oklch(21% 0.02 195);
+  --color-muted: oklch(50% 0.022 195);
+  --color-border: oklch(90% 0.011 195);
   --color-input: oklch(100% 0 0);
 
-  --color-primary: oklch(52% 0.11 178);
-  --color-primary-hover: oklch(46% 0.11 178);
+  --color-primary: oklch(54% 0.092 193);
+  --color-primary-hover: oklch(48% 0.085 193);
   --color-primary-foreground: oklch(100% 0 0);
 
   --color-positive: oklch(56% 0.14 152);
@@ -103,8 +120,8 @@
   --color-heat-6: #1c5cab;
   --color-heat-7: #104281;
 
-  --color-grid: oklch(92% 0.006 255);
-  --color-crosshair: oklch(55% 0.02 255);
+  --color-grid: oklch(92% 0.008 195);
+  --color-crosshair: oklch(55% 0.022 195);
 }
 
 @layer base {

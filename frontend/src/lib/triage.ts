@@ -17,6 +17,9 @@ export const TRIAGE_KIND_LABELS: Record<TriageKind, string> = {
   log_errors: "Error logs",
   model_errors: "Model errors",
   vitals: "Web vitals",
+  deploy: "Deploy failed",
+  client: "Old agent",
+  shared: "Elsewhere too",
 };
 
 export const SEVERITY_LABELS: Record<TriageSeverity, string> = { critical: "Critical", warning: "Warning", notice: "Notice" };

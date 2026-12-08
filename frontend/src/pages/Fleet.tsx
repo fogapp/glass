@@ -4,13 +4,13 @@ import { api } from "@/api/client";
 import { PageBody } from "@/components/layout/PageBody";
 import { AppDot } from "@/components/scope/AppDot";
 import { useApps } from "@/hooks/useApps";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import { EmptyState, QueryState } from "@/components/ui/PageState";
 import { keys } from "@/lib/queryKeys";
 import { useScope } from "@/lib/scope";
 import { formatAgo, formatCount, shortSha } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import type { Column, SortState } from "@/lib/dataTable";
+import type { SortState } from "@/fog-ui/fog/table-engine";
 import type { AgentProcess, App } from "@/types";
 
 const shedOf = (process: AgentProcess) => Object.values(process.dropped).reduce((sum, count) => sum + count, 0);
@@ -44,7 +44,8 @@ const COLUMNS: Column<AgentProcess>[] = [
   {
     key: "records",
     header: "Records",
-    className: "text-right",
+    numeric: true,
+    firstDirection: "desc",
     sortValue: (process) => process.records,
     cell: (process) => (
       <span className="tabular font-mono text-xs">
@@ -55,7 +56,8 @@ const COLUMNS: Column<AgentProcess>[] = [
   {
     key: "shed",
     header: "Shed",
-    className: "text-right",
+    numeric: true,
+    firstDirection: "desc",
     sortValue: shedOf,
     cell: (process) => {
       const shed = shedOf(process);
@@ -66,7 +68,7 @@ const COLUMNS: Column<AgentProcess>[] = [
       );
     },
   },
-  { key: "last", header: "Last report", className: "text-right", sortValue: (process) => process.last_seen_at, cell: (process) => <span className="tabular text-xs">{formatAgo(process.last_seen_at)}</span> },
+  { key: "last", header: "Last report", align: "right", firstDirection: "desc", sortValue: (process) => process.last_seen_at, cell: (process) => <span className="tabular text-xs">{formatAgo(process.last_seen_at)}</span> },
 ];
 
 /**
@@ -92,7 +94,7 @@ export function Fleet() {
 
 function FleetTable({ processes }: { processes: AgentProcess[] }) {
   const apps = useApps();
-  const [sort, setSort] = useState<SortState>({ key: "last", direction: "desc" });
+  const [sort, setSort] = useState<SortState | null>({ key: "last", direction: "desc" });
   const group = useMemo(
     () => ({
       of: (process: AgentProcess) => process.app ?? "?",
@@ -111,6 +113,7 @@ function FleetTable({ processes }: { processes: AgentProcess[] }) {
         onSortChange={setSort}
         group={group}
         rowClassName={(process) => (process.live ? undefined : "opacity-60")}
+        tableClassName="min-w-4xl"
       />
     </div>
   );

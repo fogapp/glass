@@ -10,8 +10,8 @@ import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { IconButton } from "@/components/ui/IconButton";
 import { Input } from "@/components/ui/Input";
 import { GridLayout } from "@/components/ui/GridLayout";
-import { Menu } from "@/components/ui/Menu";
 import { toast } from "@/components/ui/Toast";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/fog-ui/ui/dropdown-menu";
 import { DashboardHeader, HeaderSheet, type HeaderFields } from "@/pages/dashboards/HeaderWidget";
 import { ChartLabelsSheet, type ChartLabels } from "@/pages/dashboards/ChartLabelsSheet";
 import { widgetLabels } from "@/lib/widgetLabels";
@@ -187,27 +187,23 @@ function DashboardView({ id }: { id: string }) {
         )}
         <span className="ml-auto flex items-center gap-1">
           {editing ? (
-            <Menu label="Add" icon={<span aria-hidden className="inline-flex items-center gap-1.5 text-xs"><Plus className="h-3.5 w-3.5" aria-hidden /> Add</span>} size="compact" className="mr-1">
-              {(close) => (
-                <div className="flex flex-col gap-1 text-sm">
-                  <button
-                    type="button"
-                    className="rounded-[var(--radius-control)] px-2 py-1.5 text-left text-foreground hover:bg-surface"
-                    onClick={() => {
-                      close();
-                      setHeaderSheet({});
-                    }}
-                  >
-                    Header
-                    <span className="block text-xs text-muted">A heading, a line under it, an icon</span>
-                  </button>
-                  <ScopedLink to={explore({})} className="rounded-[var(--radius-control)] px-2 py-1.5 text-foreground hover:bg-surface">
+            <DropdownMenu>
+              <DropdownMenuTrigger className="mr-1 inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-border bg-surface-raised px-2 py-1 text-xs font-medium text-muted transition-colors hover:text-foreground data-[state=open]:text-foreground">
+                <Plus className="h-3.5 w-3.5" aria-hidden /> Add
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-2rem)]">
+                <DropdownMenuItem onSelect={() => setHeaderSheet({})} className="flex-col items-start gap-0">
+                  Header
+                  <span className="text-xs text-muted">A heading, a line under it, an icon</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="flex-col items-start gap-0">
+                  <ScopedLink to={explore({})}>
                     Chart
-                    <span className="block text-xs text-muted">Build a query in Explore and pin it</span>
+                    <span className="text-xs text-muted">Build a query in Explore and pin it</span>
                   </ScopedLink>
-                </div>
-              )}
-            </Menu>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
           <Button variant={editing ? "primary" : "secondary"} size="sm" onClick={() => setEditing((value) => !value)}>
             <Pencil className="h-3.5 w-3.5" aria-hidden /> {editing ? "Done" : "Edit"}

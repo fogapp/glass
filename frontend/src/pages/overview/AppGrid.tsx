@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, Rocket } from "lucide-react";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { AppDot, appColor } from "@/components/scope/AppDot";
-import { Tabs } from "@/components/ui/Tabs";
+import { TabList, TabPanel, Tabs } from "@/components/ui/Tabs";
 import { Failures } from "@/components/ui/Failures";
 import { useGlassBatch, type GlassBatch } from "@/lib/glassQuery";
 import { useScope } from "@/lib/scope";
@@ -43,35 +43,39 @@ export function AppGrid({ apps, loadFailed, traffic, markers }: { apps: App[] | 
   }
 
   return (
-    <section>
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Apps</h2>
-      <div className="mb-3 border-b border-border">
-        <Tabs tabs={LENSES} active={lens.key} onChange={choose} label="What the app tiles show" />
-      </div>
-      {own ? <Failures messages={sliced.failures} /> : null}
-      {loadFailed ? <p className="text-sm text-negative">Couldn't load the apps.</p> : null}
-      {apps && visibleApps.length === 0 ? (
-        <div className="rounded-[var(--radius-card)] border border-dashed border-border p-6 text-center text-sm text-muted">
-          No apps yet.{" "}
-          <Link to="/settings/apps" className="text-primary underline">
-            Add one
-          </Link>{" "}
-          to get its ingest key.
+    <Tabs active={lens.key} onChange={choose} className="contents">
+      <section>
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Apps</h2>
+        <div className="mb-3 border-b border-border">
+          <TabList tabs={LENSES} active={lens.key} label="What the app tiles show" />
         </div>
-      ) : null}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {visibleApps.map((app) => (
-          <AppTile
-            key={app.slug}
-            app={app}
-            lens={lens}
-            tile={lens.tile(app, answer)}
-            deploys={markers.filter((marker) => marker.app === app.slug && marker.kind === "deploy").length}
-            onOpen={() => navigate(lens.href(app))}
-          />
-        ))}
-      </div>
-    </section>
+        <TabPanel value={lens.key}>
+          {own ? <Failures messages={sliced.failures} /> : null}
+          {loadFailed ? <p className="text-sm text-negative">Couldn't load the apps.</p> : null}
+          {apps && visibleApps.length === 0 ? (
+            <div className="rounded-[var(--radius-card)] border border-dashed border-border p-6 text-center text-sm text-muted">
+              No apps yet.{" "}
+              <Link to="/settings/apps" className="text-primary underline">
+                Add one
+              </Link>{" "}
+              to get its ingest key.
+            </div>
+          ) : null}
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {visibleApps.map((app) => (
+              <AppTile
+                key={app.slug}
+                app={app}
+                lens={lens}
+                tile={lens.tile(app, answer)}
+                deploys={markers.filter((marker) => marker.app === app.slug && marker.kind === "deploy").length}
+                onOpen={() => navigate(lens.href(app))}
+              />
+            ))}
+          </div>
+        </TabPanel>
+      </section>
+    </Tabs>
   );
 }
 

@@ -9,7 +9,9 @@ module Mcp
       description "What deserves attention across the fleet, worst first: jobs stuck running far past their habit, " \
         "endpoints and jobs that fail or got slower than their habit, an app's endpoints slowing together on new " \
         "database connections, where an app's time goes, N+1 queries, jobs waiting in their queue, error logs that " \
-        "repeat, monitors alerting, pages with poor web vitals, failing model calls, agents that stopped reporting. " \
+        "repeat, monitors alerting, pages with poor web vitals, failing model calls, agents that stopped reporting, " \
+        "deploys that failed, apps running an older copy of Glass's agent — and, read across all of those, one problem " \
+        "in several apps, or one Devop already fixed in another app (kind `shared`). " \
         "Each finding is compared with the window before the range. Findings a person dismissed in the console are " \
         "left out until they get worse, and ones they ignored are left out for good. Without `id` it lists findings — each with an " \
         "`id`, a severity, a title and a one-line summary. With `id` it answers that finding as a Markdown brief: " \

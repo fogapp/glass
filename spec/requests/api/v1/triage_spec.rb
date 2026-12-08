@@ -33,12 +33,20 @@ RSpec.describe "Triage", type: :request do
     expect(json["brief"]).to start_with("# hook · Wants#create is failing")
   end
 
-  it "scopes to an app, and 404s a finding that is not one or no longer stands out" do
+  it "scopes to an app or a kind, and 404s a finding that is not one or no longer stands out" do
     get "/api/v1/triage", params: range.merge(app: "nope"), headers: auth_headers(user)
     expect(json["findings"]).to eq([])
 
     get "/api/v1/triage", params: range.merge(app: "hook status:ok"), headers: auth_headers(user)
     expect(response).to have_http_status(:unprocessable_content)
+
+    get "/api/v1/triage", params: range.merge(kind: "failing"), headers: auth_headers(user)
+    expect(json["findings"].map { |finding| finding["kind"] }).to eq([ "failing" ])
+    get "/api/v1/triage", params: range.merge(kind: "reporting"), headers: auth_headers(user)
+    expect(json["findings"]).to eq([])
+    get "/api/v1/triage", params: range.merge(kind: "nope"), headers: auth_headers(user)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(json["errors"].first).to include("“kind” is one of incident")
 
     get "/api/v1/triage/garbage", params: range, headers: auth_headers(user)
     expect(response).to have_http_status(:not_found)

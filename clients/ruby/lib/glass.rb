@@ -214,6 +214,14 @@ module Glass
       @transport&.flush(timeout: timeout, final: true)
     end
 
+    # Called at exit, after the final flush: no collector may outlive the
+    # process's teardown.
+    def close_profiler
+      @transport&.profiler&.close
+    rescue StandardError
+      nil
+    end
+
     def transport
       @transport || begin
         cfg = config
@@ -335,4 +343,9 @@ module Glass
   end
 end
 
-at_exit { Glass.flush(timeout: 2) if Glass.enabled? }
+# Flush, then stop the profiler: a Vernier collector still sampling while
+# the process tears down aborts it (see Glass::Profiler).
+at_exit do
+  Glass.flush(timeout: 2) if Glass.enabled?
+  Glass.close_profiler
+end

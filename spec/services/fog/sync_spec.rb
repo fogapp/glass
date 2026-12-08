@@ -43,6 +43,24 @@ RSpec.describe Fog::Sync do
     expect(Telemetry::Marker.where(app_id: app.telemetry_id).order(:ts).last.title).to eq("Health check failing")
   end
 
+  it "keeps the line the newest deploy failed on, and fog's diagnosis of it" do
+    log = "#12 2.1 bin/rails db:prepare\npure virtual method called\nterminate called without an active exception\n" \
+          "Aborted (core dumped)\nrelease phase failed: exit status 134\n"
+    stub_tools(
+      apps: [ { "name" => "hook", "state" => "running", "currentRev" => 9 } ],
+      detail: { "deploys" => [ { "rev" => 9, "status" => "failed", "startedAt" => (now - 300).iso8601 },
+                               { "rev" => 8, "status" => "failed", "startedAt" => (now - 9_000).iso8601 } ],
+                "lastFailureLog" => log, "lastFailureDiagnosis" => { "title" => "The release command crashed", "fix" => "…" } }
+    )
+    described_class.call(household: household, client: client, now: now)
+
+    app = App.unscoped.find_by(household_id: household.id, slug: "hook")
+    attrs = Telemetry::Marker.where(app_id: app.telemetry_id).order(:ts).map(&:attrs)
+    expect(attrs.last).to include("rev" => 9, "failure" => "pure virtual method called", "diagnosis" => "The release command crashed")
+    # fog says how only the newest one failed.
+    expect(attrs.first).not_to have_key("failure")
+  end
+
   it "keeps whether each app is up, and says nothing of one that is not meant to run" do
     stub_tools(apps: [
       { "name" => "minio", "state" => "running", "desiredState" => "running", "currentRev" => 1 },

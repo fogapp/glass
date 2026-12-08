@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import { EmptyState, QueryState } from "@/components/ui/PageState";
-import type { Column, SortState } from "@/lib/dataTable";
+import type { SortState } from "@/fog-ui/fog/table-engine";
 import { useGlassQuery } from "@/lib/glassQuery";
 import { Meter } from "@/components/ui/Meter";
 import { useScope } from "@/lib/scope";
@@ -12,7 +12,7 @@ import type { App, TableResult } from "@/types";
 import { SHEET_PATHS } from "@/pages/app/shared";
 
 
-/** An app's endpoints or jobs as a table; a row opens its detail beside the list. */
+/** An app's endpoints or jobs as a table; a row opens its own page. */
 
 interface TxnRow extends Ranked {
   name: string;
@@ -27,7 +27,7 @@ interface TxnRow extends Ranked {
 export function TransactionsTab({ app, kind }: { app: App; kind: "request" | "job" }) {
   const scope = useScope();
   const navigate = useScopedNavigate();
-  const [sort, setSort] = useState<SortState>({ key: "total", direction: "desc" });
+  const [sort, setSort] = useState<SortState | null>({ key: "total", direction: "desc" });
   const query = useGlassQuery<TableResult>(
     {
       source: "transactions",
@@ -68,6 +68,7 @@ export function TransactionsTab({ app, kind }: { app: App; kind: "request" | "jo
         </span>
       ),
       sortValue: (row) => row.total,
+      firstDirection: "desc",
       className: "w-56",
     },
     figureColumn("count", kind === "request" ? "Requests" : "Runs", (row) => row.count, formatCount, { width: "w-24" }),
@@ -93,13 +94,8 @@ export function TransactionsTab({ app, kind }: { app: App; kind: "request" | "jo
           rowKey={(row) => row.name}
           sort={sort}
           onSortChange={setSort}
-          fluid
-          rowClassName={() => "cursor-pointer hover:bg-surface-raised"}
-          detail={(row) => (
-            <button type="button" className="text-xs text-primary hover:underline" onClick={() => navigate(`/apps/${app.slug}/${SHEET_PATHS[kind]}/${encodeURIComponent(row.name)}`)}>
-              Open {row.name}
-            </button>
-          )}
+          fixed
+          onRowClick={(row) => navigate(`/apps/${app.slug}/${SHEET_PATHS[kind]}/${encodeURIComponent(row.name)}`)}
         />
       )}
     </QueryState>

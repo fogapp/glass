@@ -1523,6 +1523,9 @@ class AppSetting
     def restore_retention_days!; end
 
     sig { void }
+    def restore_triage_embedding_model!; end
+
+    sig { void }
     def restore_updated_at!; end
 
     sig { returns(T.untyped) }
@@ -1696,11 +1699,62 @@ class AppSetting
     sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
     def saved_change_to_retention_days?(from: T.unsafe(nil), to: T.unsafe(nil)); end
 
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def saved_change_to_triage_embedding_model; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def saved_change_to_triage_embedding_model?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
     sig { returns(T.nilable([::ActiveSupport::TimeWithZone, ::ActiveSupport::TimeWithZone])) }
     def saved_change_to_updated_at; end
 
     sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
     def saved_change_to_updated_at?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable(::String)) }
+    def triage_embedding_model; end
+
+    sig { params(value: T.nilable(::String)).returns(T.nilable(::String)) }
+    def triage_embedding_model=(value); end
+
+    sig { returns(T::Boolean) }
+    def triage_embedding_model?; end
+
+    sig { returns(T.nilable(::String)) }
+    def triage_embedding_model_before_last_save; end
+
+    sig { returns(T.untyped) }
+    def triage_embedding_model_before_type_cast; end
+
+    sig { returns(T::Boolean) }
+    def triage_embedding_model_came_from_user?; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def triage_embedding_model_change; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def triage_embedding_model_change_to_be_saved; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def triage_embedding_model_changed?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable(::String)) }
+    def triage_embedding_model_in_database; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def triage_embedding_model_previous_change; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def triage_embedding_model_previously_changed?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable(::String)) }
+    def triage_embedding_model_previously_was; end
+
+    sig { returns(T.nilable(::String)) }
+    def triage_embedding_model_was; end
+
+    sig { void }
+    def triage_embedding_model_will_change!; end
 
     sig { returns(::ActiveSupport::TimeWithZone) }
     def updated_at; end
@@ -1809,6 +1863,9 @@ class AppSetting
 
     sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
     def will_save_change_to_retention_days?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def will_save_change_to_triage_embedding_model?(from: T.unsafe(nil), to: T.unsafe(nil)); end
 
     sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
     def will_save_change_to_updated_at?(from: T.unsafe(nil), to: T.unsafe(nil)); end

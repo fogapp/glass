@@ -349,6 +349,8 @@ module Glass
 
     def runtime_info
       info = { ruby: RUBY_VERSION, agent: VERSION, client: "glass-ruby" }
+      digest = Glass.source_digest
+      info[:agent_digest] = digest if digest
       info[:rails] = ::Rails.version if defined?(::Rails) && ::Rails.respond_to?(:version)
       server = server_name
       info[:server] = server if server

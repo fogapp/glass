@@ -11,40 +11,60 @@ permissions:
 jobs:
   ruby:
     runs-on: ubuntu-latest
+    # A Ruby container, not ruby/setup-ruby: this workflow runs on GitHub and
+    # on Gitea's act runner alike, and that action refuses the image act maps
+    # ubuntu-latest to. The tag is the Ruby and the Debian the production
+    # image has (Dockerfile); as root, so nothing below needs sudo.
+    container:
+      image: ruby:3.4.12-bookworm
     services:
       postgres:
         image: pgvector/pgvector:pg18-trixie
         env:
           POSTGRES_USER: glass
           POSTGRES_PASSWORD: glass
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U glass" --health-interval 5s
           --health-timeout 3s --health-retries 10
     env:
       RAILS_ENV: test
-      DATABASE_HOST: localhost
+      # A container job reaches its services by name on the job network.
+      DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
       DATABASE_USER: glass
       DATABASE_PASSWORD: glass
+      BUNDLE_JOBS: "4"
     steps:
-      - uses: actions/checkout@v4
+      # Shell, not actions/checkout: on act a JavaScript action needs node
+      # inside the job container, and the Ruby image has none. The workspace
+      # is mounted from the runner, so git is told it is safe first.
+      - name: Checkout
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)" \
+            fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
       - run: bin/check-tracked
       # The tools the production image ships (Dockerfile): specs shell out to
       # real pg_dump, tar and zstd, and quietly take a different path when one
-      # is missing. postgresql-client comes from PGDG to match the server (18).
+      # is missing. postgresql-client comes from PGDG to match the server (18);
+      # bookworm's own is 15.
       - name: Install system tools
         run: |
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update -qq
-          sudo apt-get install --no-install-recommends -y postgresql-client-18 zstd
+          install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main' > /etc/apt/sources.list.d/pgdg.list
+          apt-get update -qq
+          apt-get install --no-install-recommends -y postgresql-client-18 zstd
           zstd --version && pg_dump --version
-      - uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
+      - name: Install gems
+        run: |
+          gem install bundler -v "$(tail -1 Gemfile.lock | tr -d ' ')" --no-document
+          bundle install
       # db:prepare rather than db:test:prepare: the telemetry database has no
       # schema file (its tables are partitioned), so it is migrated.
       - run: bin/rails db:prepare
@@ -52,7 +72,8 @@ jobs:
       - run: bundle exec srb tc
       - run: bundle exec rspec --format progress
       # The agent gem is its own project with its own suite (clients/ruby);
-      # the app's bundle carries everything it needs.
+      # the app's bundle carries everything it needs. Its browser tests want
+      # node, which this image lacks: the frontend job runs them.
       - run: cd clients/ruby && BUNDLE_GEMFILE=../../Gemfile bundle exec rake
       # Here and not in the frontend job: it regenerates the console's
       # vocabularies with bin/rails.
@@ -74,6 +95,8 @@ jobs:
       # and the console's compiler checks its types.
       - run: node --test "clients/node/test/*.test.ts"
       - run: frontend/node_modules/.bin/tsc -p clients/node
+      # glass.js (clients/browser), which the gem's rake skips without node.
+      - run: node --test "clients/browser/test/*.mjs"
       - run: npm --prefix frontend run lint
       - run: npm --prefix frontend run build
       - run: npm --prefix frontend test -- --run

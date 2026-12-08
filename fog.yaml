@@ -31,10 +31,29 @@ integrations:
       blurb: Requests, errors, logs and profiles from this app show up in Glass, and the app can read Glass's charts, monitors, incidents and deploys without changing them.
       env:
         GLASS_URL: "{{url}}"
+        GLASS_PUBLIC_URL: "{{public_url}}"
       secrets: [GLASS_API_KEY, GLASS_READ_TOKEN]
       capabilities:
         - Requests, errors, logs and profiles show up in Glass
         - Read Glass's charts, monitors, incidents and deploys
+
+  # Devop's `issues` offer sets DEVOP_URL and DEVOP_TOKEN (Devop::Client): a
+  # person reading Logs can hand an error line to Devop to investigate, and
+  # read back what Devop made of it. The token can submit and nothing else,
+  # and someone approves it in Devop. Unconnected, the panel says so.
+  wants:
+    - offer: devop/issues
+      capabilities:
+        - Hand an error from Glass's logs to Devop to investigate, with the request that wrote it and the lines around it
+        - Ask Devop what it already fixed, so a problem fixed in one app is recognised in another
+    # think's `compute` sets THINK_URL and THINK_API_KEY (ThinkClient): an
+    # embedding model, chosen in Settings › Triage, places the problems
+    # Triage finds, so the same one said in other words is found in more
+    # than one app. Only a background job asks it; unconnected, Triage
+    # matches problems word for word.
+    - offer: think/compute
+      capabilities:
+        - Triage asks the household's embedding model which problems in different apps are the same one
 
 gettingStarted: |
   ## First run
@@ -52,7 +71,10 @@ gettingStarted: |
   3. Optional: Settings › Notifications — enter `http://ntfy` and a topic.
 
   Off fog, Settings › Apps adds an app and shows its ingest key once: set
-  it as `GLASS_API_KEY` beside `GLASS_URL` by hand.
+  it as `GLASS_API_KEY` beside `GLASS_URL` by hand. A machine whose agent
+  can connect itself (`think glass connect`) needs no copying: it opens
+  Glass's /connect page with a code, an admin approves it there, and it
+  collects an ingest key of its own, named for it, revoked like any other.
 
   ## Notes
 

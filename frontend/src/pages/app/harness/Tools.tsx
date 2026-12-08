@@ -2,10 +2,10 @@ import { useMemo, useState } from "react";
 import { Panel, QueryBody } from "@/components/charts/Panel";
 import { BatchTimeseries } from "@/components/charts/BatchTimeseries";
 import { BarList } from "@/components/charts/BarList";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import { Failures } from "@/components/ui/Failures";
 import { EmptyState, QueryState } from "@/components/ui/PageState";
-import type { Column, SortState } from "@/lib/dataTable";
+import type { SortState } from "@/fog-ui/fog/table-engine";
 import { useGlassBatch } from "@/lib/glassQuery";
 import { useScope } from "@/lib/scope";
 import { useScopedNavigate } from "@/lib/scopeHref";
@@ -14,6 +14,8 @@ import { useExploreHref, term } from "@/lib/explore";
 import { formatCount, formatMs, formatPercent, num } from "@/lib/format";
 import { tableToBars } from "@/lib/bars";
 import { Meter } from "@/components/ui/Meter";
+import { Link } from "react-router-dom";
+import { cn } from "@/lib/cn";
 import type { App, TableResult } from "@/types";
 import { figure, figureColumn, rankedRows, type Ranked } from "@/lib/ranked";
 
@@ -32,7 +34,7 @@ export function ToolsTab({ app }: { app: App }) {
   const scope = useScope();
   const { live } = scope;
   const navigate = useScopedNavigate();
-  const [sort, setSort] = useState<SortState>({ key: "total", direction: "desc" });
+  const [sort, setSort] = useState<SortState | null>({ key: "total", direction: "desc" });
   const base = `app:${app.slug}`;
   const glass = useGlassBatch(
     {
@@ -70,13 +72,25 @@ export function ToolsTab({ app }: { app: App }) {
         </span>
       ),
       sortValue: (row) => row.total,
+      firstDirection: "desc",
       className: "md:w-48",
     },
     figureColumn("count", "Calls", (row) => row.count, formatCount),
-    figureColumn("p50", "p50", (row) => row.p50, formatMs, { tier: "tablet" }),
+    figureColumn("p50", "p50", (row) => row.p50, formatMs, { hideBelow: "2xl" }),
     figureColumn("p95", "p95", (row) => row.p95, formatMs),
-    figureColumn("errors", "Failed", (row) => row.errorRate, formatPercent, { tone: (row) => row.errorRate > 0.05 && "text-negative" }),
-  ], []);
+    {
+      ...figureColumn("errors", "Failed", (row) => row.errorRate, formatPercent, { tone: (row) => row.errorRate > 0.05 && "text-negative" }),
+      // The failed calls themselves; the rest of the row is every call.
+      cell: (row) =>
+        row.errorRate > 0 ? (
+          <Link to={explore({ source: "spans", shape: "list", filter: `${base} kind:tool status:error ${term("name", row.name)}` })} className={cn(figure, "hover:underline", row.errorRate > 0.05 ? "text-negative" : "text-foreground")}>
+            {formatPercent(row.errorRate)}
+          </Link>
+        ) : (
+          <span className={figure}>{formatPercent(row.errorRate)}</span>
+        ),
+    },
+  ], [explore, base]);
 
   return (
     <QueryState
@@ -88,7 +102,7 @@ export function ToolsTab({ app }: { app: App }) {
       {() => (
         <div className="space-y-4">
           <Failures messages={failures} />
-          <p className="text-xs text-muted">A tool's time here includes its gate — a reviewer, an approval, a container starting. The panels below take those apart.</p>
+          <p className="text-xs text-muted">A row opens its calls; a failure rate, the failed ones. A tool's time here includes its gate — a reviewer, an approval, a container starting. The panels below take those apart.</p>
           <DataTable
             caption="Tools ranked by time consumed"
             columns={columns}
@@ -96,17 +110,8 @@ export function ToolsTab({ app }: { app: App }) {
             rowKey={(row) => row.name}
             sort={sort}
             onSortChange={setSort}
-            fluid
-            detail={(row) => (
-              <div className="flex gap-4">
-                <button type="button" className="text-xs text-primary hover:underline" onClick={() => navigate(explore({ source: "spans", shape: "list", filter: `${base} kind:tool ${term("name", row.name)}` }))}>
-                  Every call
-                </button>
-                <button type="button" className="text-xs text-primary hover:underline" onClick={() => navigate(explore({ source: "spans", shape: "list", filter: `${base} kind:tool status:error ${term("name", row.name)}` }))}>
-                  Failures
-                </button>
-              </div>
-            )}
+            fixed
+            onRowClick={(row) => navigate(explore({ source: "spans", shape: "list", filter: `${base} kind:tool ${term("name", row.name)}` }))}
           />
           <div className="grid gap-3 lg:grid-cols-3">
             <Panel title="Waiting on a person" subtitle="approvals, by how they ended">

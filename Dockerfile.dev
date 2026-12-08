@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Development image: same tool surface as production, but gems install at
 # build time and the app is bind-mounted for reloading.
-FROM ruby:3.4.2-slim
+FROM ruby:3.4.12-slim-bookworm
 
 WORKDIR /rails
 

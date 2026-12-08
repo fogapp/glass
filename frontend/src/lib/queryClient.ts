@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, type QueryKey } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
 import { toast } from "@/components/ui/Toast";
+import { bounceToLogin } from "@/fog-ui/fog/return-to";
 import { clearSession } from "@/hooks/useAuth";
 
 declare module "@tanstack/react-query" {
@@ -20,11 +21,12 @@ declare module "@tanstack/react-query" {
 }
 
 /** A 401 anywhere means the token is gone or revoked — clear and bounce to
- *  login rather than leaving the console half-authenticated. */
+ *  login rather than leaving the console half-authenticated. The bounce
+ *  remembers the page, so signing in again comes back to it. */
 function handleUnauthorized(error: unknown) {
   if (error instanceof ApiError && error.status === 401) {
     clearSession();
-    if (window.location.pathname !== "/login") window.location.href = "/login";
+    bounceToLogin();
   }
 }
 

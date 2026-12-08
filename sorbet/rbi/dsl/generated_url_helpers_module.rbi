@@ -52,6 +52,15 @@ module GeneratedUrlHelpersModule
   def api_v1_dashboards_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def api_v1_device_authorization_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def api_v1_device_authorizations_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def api_v1_devop_submission_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def api_v1_events_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
@@ -109,6 +118,9 @@ module GeneratedUrlHelpersModule
   def api_v1_trace_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def api_v1_triage_devop_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def api_v1_triage_dismissal_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
@@ -133,7 +145,16 @@ module GeneratedUrlHelpersModule
   def api_v1_webauthn_credentials_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def api_v2_write_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def approve_api_v1_device_authorization_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def backup_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def deny_api_v1_device_authorization_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
   def evaluate_api_v1_monitor_url(*args); end
@@ -157,6 +178,9 @@ module GeneratedUrlHelpersModule
   def ingest_batch_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def ingest_otlp_v1_metrics_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def mcp_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
@@ -170,6 +194,9 @@ module GeneratedUrlHelpersModule
 
   sig { params(args: T.untyped).returns(String) }
   def oidc_start_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def ping_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
   def rails_health_check_url(*args); end
@@ -205,5 +232,14 @@ module GeneratedUrlHelpersModule
   def test_ntfy_api_v1_app_setting_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def think_models_api_v1_app_setting_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def token_api_v1_device_authorizations_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def widgets_api_v1_dashboard_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def write_url(*args); end
 end

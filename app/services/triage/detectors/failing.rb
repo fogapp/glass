@@ -69,6 +69,18 @@ module Triage
           ])
       end
 
+      # The error it fails with, not the endpoint: two apps' endpoints are
+      # their own, but the same timeout or the same exception from a shared
+      # library is one problem.
+      sig { override.params(finding: Finding).returns(T.nilable(Signature)) }
+      def signature(finding)
+        top = finding.figures["top_error"]
+        top.is_a?(String) ? Signature.of(Signature::Family::Error, top) : nil
+      end
+
+      sig { override.params(subject: Subject).returns(T.nilable([ String, String ])) }
+      def occurrences(subject) = [ "transactions", "#{subject_filter(subject)} status:error" ]
+
       private
 
       sig { params(was: T.nilable(Float), base: T.nilable(Row)).returns(String) }

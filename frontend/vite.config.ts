@@ -7,7 +7,7 @@ const apiTarget = process.env.API_TARGET ?? "http://localhost:3004";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  resolve: { alias: [{ find: "@", replacement: path.resolve(__dirname, "./src") }, { find: /^cn$/, replacement: path.resolve(__dirname, "./src/fog-ui.cn.ts") }] },
   server: {
     port: 5175,
     // Playwright writes traces/screenshots into e2e/.artifacts mid-run;

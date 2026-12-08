@@ -16,17 +16,12 @@ class IngestController < ActionController::API
 
   include BearerToken
   include ErrorEnvelope
+  include IngestGate
 
   sig { void }
   def batch
-    key = IngestKey.authenticate(bearer_token)
-    return render_errors("Unknown or revoked ingest key", status: :unauthorized) if key.nil?
-
-    verdict = Ingest::RateLimiter.check(key.id)
-    unless verdict.allowed
-      response.set_header("Retry-After", verdict.retry_after.to_s)
-      return render_errors("Rate limit exceeded", status: :too_many_requests)
-    end
+    key = admit(bearer_token)
+    return if key.nil?
 
     result = Ingest::Receiver.call(key: key, text: Ingest::Body.read(request))
     render json: {
@@ -38,4 +33,7 @@ class IngestController < ActionController::API
   rescue Ingest::Body::Unreadable, Ingest::Batch::Invalid => e
     render_errors(e.message, status: :bad_request)
   end
+
+  sig { override.params(message: String, status: Symbol).void }
+  def render_ingest_error(message, status) = render_errors(message, status: status)
 end

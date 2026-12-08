@@ -253,6 +253,27 @@ class ProfilerTest < Minitest::Test
     refute_nil sender
   end
 
+  def test_closing_at_exit_stops_the_window_for_good
+    begin
+      require "vernier"
+    rescue LoadError
+      skip "vernier not available"
+    end
+    configure_glass
+    Glass.config.enabled[:profiling] = true
+    Glass.config.profile_window = 30
+    profiler = Glass.transport.profiler
+    now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    profiler.tick(now)
+    assert profiler.running?, "test premise: a window is open"
+    Glass.close_profiler
+    refute profiler.running?, "closing stops the collector"
+    assert_empty profiler.tick(now + 1.0)
+    refute profiler.running?, "and a closed profiler opens no other window"
+  ensure
+    profiler&.shutdown
+  end
+
   def test_skips_quietly_when_another_vernier_profile_is_running
     begin
       require "vernier"

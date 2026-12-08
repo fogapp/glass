@@ -355,10 +355,15 @@ module Query
         Field.new(name: "tools", sql: "tool_calls", type: Type::Int, label: "Tool calls asked for", measure: true),
         Field.new(name: "tools_valid", sql: "tool_calls_valid", type: Type::Int, label: "Tool calls that parsed", measure: true),
         # Output speed once the model was talking: tokens over the time
-        # after the first one.
+        # after the first one. A call that wrote nothing (an embedding, a
+        # refusal) has no speed, not a speed of zero.
         Field.new(name: "tokens_per_s",
-          sql: "(tokens_out / nullif(coalesce(decode_ms, duration_ms - coalesce(ttft_ms, 0)), 0) * 1000.0)",
-          type: Type::Number, label: "Output tokens per second", measure: true, unit: "per_second")
+          sql: "(nullif(tokens_out, 0) / nullif(coalesce(decode_ms, duration_ms - coalesce(ttft_ms, 0)), 0) * 1000.0)",
+          type: Type::Number, label: "Output tokens per second", measure: true, unit: "per_second"),
+        # How fast the prompt was read: the input that was not already
+        # cached, over the time the server says it spent evaluating it.
+        Field.new(name: "prompt_per_s", sql: "(nullif(tokens_in, 0) / nullif(prompt_ms, 0) * 1000.0)",
+          type: Type::Number, label: "Input tokens evaluated per second", measure: true, unit: "per_second")
       ]
     )
 

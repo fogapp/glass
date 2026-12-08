@@ -44,7 +44,7 @@ namespace :browser do
   task :test do
     node = ENV["NODE"] || %w[node /opt/homebrew/bin/node /usr/local/bin/node].find { |n| system("#{n} --version >/dev/null 2>&1") }
     if node
-      sh node, "--test", BROWSER_TESTS
+      sh node, "--test", File.join(BROWSER_TESTS, "*.mjs") # a glob: node 24 takes a bare directory for a module
     else
       puts "browser:test skipped: node not found"
     end

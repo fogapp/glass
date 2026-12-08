@@ -104,6 +104,6 @@ npm test -- --run
 
 ## Small screens
 
-The rail folds into a drawer below `lg`; the scope bar scrolls sideways;
+The sidebar (fog-ui's, to its SIDEBAR.md) starts folded to icons and is a sheet below `md`; the scope bar scrolls sideways;
 the Explorer's facet rail and Settings' section nav hide below `lg`/`md`.
 Check a page at 390px before shipping it: nothing may scroll sideways.

@@ -6,7 +6,9 @@
 # app's endpoints stall together, where the time goes, the queries repeated
 # per row, the queues that back up, the errors the logs keep saying, the
 # monitors alerting, the pages that feel slow, the model calls that fail,
-# the agents that went quiet.
+# the apps that went quiet — and why; the deploys that failed, the apps
+# running an old agent; and, read across all of those, the problems more
+# than one app has, or that Devop already fixed in another.
 #
 # A finding is something to fix. Each detector holds itself to that: a
 # number that is merely different, or small, or better than before is not
@@ -38,6 +40,11 @@ module Triage
       LogErrors = new("log_errors")
       ModelErrors = new("model_errors")
       Vitals = new("vitals")
+      Deploy = new("deploy")
+      Client = new("client")
+      # One problem in several apps, or one Devop fixed in another: read
+      # off the other kinds' findings (Detectors::Shared).
+      Shared = new("shared")
     end
   end
 
@@ -92,6 +99,15 @@ module Triage
     const :title, String
     const :summary, String
     const :figures, T::Hash[String, T.untyped], default: {}
+    # What it is about with its app taken out (Detector#signature): the
+    # same problem in another app has the same one. nil for a subject that
+    # is one app's own.
+    const :signature, T.nilable(Signature), default: nil
+
+    sig { params(signature: Signature).returns(Finding) }
+    def signed(signature)
+      Finding.new(subject: subject, score: score, title: title, summary: summary, figures: figures, signature: signature)
+    end
 
     sig { returns(Severity) }
     def severity
@@ -163,7 +179,8 @@ module Triage
 
   DETECTORS = T.let([
     Detectors::Incidents, Detectors::Stuck, Detectors::Failing, Detectors::Regression, Detectors::Stall, Detectors::Reporting,
-    Detectors::Hotspot, Detectors::NPlusOne, Detectors::QueueWait, Detectors::LogErrors, Detectors::ModelErrors, Detectors::Vitals
+    Detectors::Hotspot, Detectors::NPlusOne, Detectors::QueueWait, Detectors::LogErrors, Detectors::ModelErrors, Detectors::Vitals,
+    Detectors::Deploys, Detectors::Client, Detectors::Shared
   ].freeze, T::Array[T.class_of(Detector)])
 
   MAX_FINDINGS = 40
@@ -179,21 +196,26 @@ module Triage
   end
 
   # Everything worth a look, worst first. `context` is the asker's, when
-  # the caller already resolved it.
+  # the caller already resolved it. `kind` asks one detector only: a page
+  # about one sort of problem does not pay for the other eleven.
   sig do
-    params(household: Household, window: Window, app: T.nilable(String), context: T.nilable(Query::Context))
+    params(household: Household, window: Window, app: T.nilable(String), context: T.nilable(Query::Context), kind: T.nilable(Kind))
       .returns(T::Array[Finding])
   end
-  def self.scan(household, window:, app: nil, context: nil)
+  def self.scan(household, window:, app: nil, context: nil, kind: nil)
     scan = Scan.new(household: household, window: window, app: app, context: context)
-    findings = without_repeats(DETECTORS.flat_map { |detector| detector.new(scan).findings })
+    detectors = kind ? DETECTORS.select { |detector| detector.kind == kind } : DETECTORS
+    findings = without_repeats(detectors.flat_map { |detector| scan.found(detector) })
     findings.sort_by { |finding| [ -finding.score, finding.title ] }
   end
 
   # The scan, with the household's dismissals applied.
-  sig { params(household: Household, window: Window, app: T.nilable(String), context: T.nilable(Query::Context)).returns(Report) }
-  def self.report(household, window:, app: nil, context: nil)
-    findings = scan(household, window: window, app: app, context: context)
+  sig do
+    params(household: Household, window: Window, app: T.nilable(String), context: T.nilable(Query::Context), kind: T.nilable(Kind))
+      .returns(Report)
+  end
+  def self.report(household, window:, app: nil, context: nil, kind: nil)
+    findings = scan(household, window: window, app: app, context: context, kind: kind)
     dismissals = household.triage_dismissals.where(finding_id: findings.map { |finding| finding.subject.id })
       .includes(:user).index_by(&:finding_id)
     hidden, shown = findings.partition { |finding| dismissals[finding.subject.id]&.hides?(finding) }
@@ -217,9 +239,11 @@ module Triage
   sig { params(household: Household, window: Window, subject: Subject).returns(T.nilable([ Detector, Finding ])) }
   def self.located(household, window:, subject:)
     detector_class = DETECTORS.find { |candidate| candidate.kind == subject.kind }
-    detector = detector_class&.new(Scan.new(household: household, window: window, app: subject.app, subject: subject))
-    finding = detector&.findings&.find { |candidate| candidate.subject.id == subject.id }
-    detector && finding && [ detector, finding ]
+    return nil if detector_class.nil?
+
+    scan = Scan.new(household: household, window: window, app: subject.app, subject: subject)
+    finding = scan.found(detector_class).find { |candidate| candidate.subject.id == subject.id }
+    finding && [ detector_class.new(scan), finding ]
   end
   private_class_method :located
 

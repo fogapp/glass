@@ -56,7 +56,10 @@ RSpec.describe "The Node client's batches" do
     names = Telemetry::MetricSeries.where(app_id: id).pluck(:name).uniq
     expect(names).to include("ai.calls", "ai.cost", "ai.tokens", "ai.duration", "ai.ttft", "ai.runs", "ai.run.active", "ai.tool.calls",
       "node.eventloop.delay_ms")
-    expect(Telemetry::AgentProcess.find_by(app_id: id).runtime).to include("client" => "glass-node", "node" => be_present)
+    # Which copy it is, worked out the way the server works out its own.
+    expect(Telemetry::AgentProcess.find_by(app_id: id).runtime).to include(
+      "client" => "glass-node", "node" => be_present, "agent_digest" => ClientSource.digest("glass-node")
+    )
 
     # A profile of the process: app code named relative to the app's root,
     # the runtime's own as `node`, nothing by an absolute path.

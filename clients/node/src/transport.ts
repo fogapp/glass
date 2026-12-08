@@ -2,6 +2,7 @@ import { hostname } from "node:os";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import type { Aggregator } from "./aggregator.ts";
+import { sourceDigest } from "./source.ts";
 import { VERSION } from "./version.ts";
 
 const gzipAsync = promisify(gzip);
@@ -202,12 +203,13 @@ export class Transport {
   }
 
   private header(): Record<string, unknown> {
+    const digest = sourceDigest();
     const process_: Record<string, unknown> = {
       kind: this.options.process,
       host: this.options.host ?? hostname(),
       pid: process.pid,
       started_at: this.startedAt,
-      runtime: { node: process.versions.node, agent: VERSION, client: "glass-node", ...this.options.runtime },
+      runtime: { node: process.versions.node, agent: VERSION, client: "glass-node", ...(digest ? { agent_digest: digest } : {}), ...this.options.runtime },
     };
     if (this.options.release) process_.release = this.options.release;
     return { v: 1, process: process_, sent_at: this.now() / 1000, dropped: { ...this.dropped } };

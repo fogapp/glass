@@ -2,13 +2,14 @@ import { useMemo, useState } from "react";
 import { Panel, QueryBody } from "@/components/charts/Panel";
 import { BatchTimeseries } from "@/components/charts/BatchTimeseries";
 import { BarList } from "@/components/charts/BarList";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import { Failures } from "@/components/ui/Failures";
 import { EmptyState, QueryState } from "@/components/ui/PageState";
-import type { Column, SortState } from "@/lib/dataTable";
+import type { SortState } from "@/fog-ui/fog/table-engine";
 import { useGlassBatch } from "@/lib/glassQuery";
 import { useScope } from "@/lib/scope";
 import { useScopedNavigate } from "@/lib/scopeHref";
+import { Link } from "react-router-dom";
 import { ScopedLink } from "@/components/scope/ScopedLink";
 import { useExploreHref, term } from "@/lib/explore";
 import { formatCount, formatMs, formatPercent, formatUsd, num, optionalNum } from "@/lib/format";
@@ -40,7 +41,7 @@ export function ModelsTab({ app }: { app: App }) {
   const scope = useScope();
   const { live } = scope;
   const navigate = useScopedNavigate();
-  const [sort, setSort] = useState<SortState>({ key: "cost", direction: "desc" });
+  const [sort, setSort] = useState<SortState | null>({ key: "cost", direction: "desc" });
   const filter = `app:${app.slug} -origin:eval`;
   const glass = useGlassBatch(
     {
@@ -93,20 +94,28 @@ export function ModelsTab({ app }: { app: App }) {
       cell: (row) => (
         <span className="flex items-center gap-2">
           <Meter value={row.share} floor={row.total > 0 ? 0.01 : 0} className="hidden md:block" />
-          <span className={figure}>{formatUsd(row.total)}</span>
+          {/* What the spend went on; the rest of the row is every call. */}
+          <Link
+            to={explore({ source: "model_calls", shape: "table", filter: `${filter} ${term("model", row.model)}`, compute: ["sum(cost)", "count", "p95(ttft)"], group_by: ["purpose"] })}
+            className={cn(figure, "text-foreground hover:underline")}
+            title="By purpose"
+          >
+            {formatUsd(row.total)}
+          </Link>
         </span>
       ),
       sortValue: (row) => row.total,
+      firstDirection: "desc",
       className: "md:w-44",
     },
-    figureColumn("calls", "Calls", (row) => row.calls, formatCount, { tier: "tablet" }),
-    { key: "tokens", header: "Tokens in → out", cell: (row) => <span className={cn(figure, "text-muted")}>{formatCount(row.tokensIn)} → {formatCount(row.tokensOut)}</span>, sortValue: (row) => row.tokensIn, className: "text-right w-36", tier: "desktop" },
-    figureColumn("cached", "From cache", (row) => row.cached, (value) => formatPercent(value, 0), { width: "w-24", tier: "tablet" }),
-    figureColumn("ttft", "First token p95", (row) => row.ttft, formatMs, { width: "w-28", tier: "tablet" }),
+    figureColumn("calls", "Calls", (row) => row.calls, formatCount, { hideBelow: "2xl" }),
+    { key: "tokens", header: "Tokens in → out", cell: (row) => <span className={cn(figure, "text-muted")}>{formatCount(row.tokensIn)} → {formatCount(row.tokensOut)}</span>, sortValue: (row) => row.tokensIn, firstDirection: "desc", numeric: true, className: "w-36", hideBelow: "4xl" },
+    figureColumn("cached", "From cache", (row) => row.cached, (value) => formatPercent(value, 0), { width: "w-24", hideBelow: "2xl" }),
+    figureColumn("ttft", "First token p95", (row) => row.ttft, formatMs, { width: "w-28", hideBelow: "2xl" }),
     figureColumn("p95", "p95", (row) => row.p95, formatMs),
-    figureColumn("speed", "Tokens/s", (row) => row.speed, (value) => value.toFixed(0), { muted: true, tier: "desktop" }),
-    figureColumn("errors", "Errors", (row) => row.errorRate, formatPercent, { tier: "tablet", tone: (row) => row.errorRate > 0.02 && "text-negative" }),
-  ], []);
+    figureColumn("speed", "Tokens/s", (row) => row.speed, (value) => value.toFixed(0), { muted: true, hideBelow: "4xl" }),
+    figureColumn("errors", "Errors", (row) => row.errorRate, formatPercent, { hideBelow: "2xl", tone: (row) => row.errorRate > 0.02 && "text-negative" }),
+  ], [explore, filter]);
 
   return (
     <QueryState
@@ -119,7 +128,7 @@ export function ModelsTab({ app }: { app: App }) {
         <div className="space-y-4">
           <Failures messages={failures} />
           <p className="text-xs text-muted">
-            Every call is counted; none is sampled. Calls made by evals are left out
+            Every call is counted; none is sampled. A row opens its calls; its spend, what it was spent on. Calls made by evals are left out
             {num(evals?.count) > 0 ? (
               <>
                 {" "}
@@ -138,17 +147,8 @@ export function ModelsTab({ app }: { app: App }) {
             rowKey={(row) => row.key}
             sort={sort}
             onSortChange={setSort}
-            fluid
-            detail={(row) => (
-              <div className="flex gap-4">
-                <button type="button" className="text-xs text-primary hover:underline" onClick={() => navigate(explore({ source: "model_calls", shape: "list", filter: `${filter} ${term("model", row.model)} ${term("provider", row.provider)}` }))}>
-                  Every call
-                </button>
-                <button type="button" className="text-xs text-primary hover:underline" onClick={() => navigate(explore({ source: "model_calls", shape: "table", filter: `${filter} ${term("model", row.model)}`, compute: ["sum(cost)", "count", "p95(ttft)"], group_by: ["purpose"] }))}>
-                  By purpose
-                </button>
-              </div>
-            )}
+            fixed
+            onRowClick={(row) => navigate(explore({ source: "model_calls", shape: "list", filter: `${filter} ${term("model", row.model)} ${term("provider", row.provider)}` }))}
           />
           <div className="grid gap-3 lg:grid-cols-3">
             <Panel title="Spend" subtitle="USD per bucket, by model">

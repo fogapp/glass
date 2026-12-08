@@ -117,6 +117,15 @@ export function term(key: string, value: string | number | boolean | null): stri
 }
 
 /**
+ * `key:"value"`, matching the value whole whatever it holds — spaces, commas,
+ * quotes, backslashes (the server's `Query::Filter.quote`). For a value read
+ * off a row rather than typed: a log message, an attribute.
+ */
+export function exactTerm(key: string, value: string | number | boolean): string {
+  return `${key}:"${String(value).replace(/["\\]/g, (char) => `\\${char}`)}"`;
+}
+
+/**
  * The state narrowed to one group of an answer — a bar, a row, a series:
  * its values become filter terms and stop being grouped by.
  */

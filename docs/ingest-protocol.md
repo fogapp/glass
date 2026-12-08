@@ -8,7 +8,10 @@ the sketch vectors.*
 
 An agent is anything that reports: the `glass` gem inside a Rails process,
 the Node client inside an agent harness, `glass-agent` bridging StatsD, fogd
-under `fog-telemetry/1`. They all speak this.
+under `fog-telemetry/1`. They all speak this. (Software that only speaks
+InfluxDB line protocol or OTLP reports metrics through
+[`ingest-standards.md`](ingest-standards.md) instead, which translates into
+the `metric` records below.)
 
 ## Request
 
@@ -32,7 +35,8 @@ it cannot be spoofed.
 {"v":1,
  "process":{"kind":"web","host":"3f9a1c2d","pid":41,"release":"3df7786",
             "started_at":1790000000.0,
-            "runtime":{"ruby":"3.4.2","rails":"8.1.3","client":"glass-ruby","agent":"0.1.0","server":"puma"}},
+            "runtime":{"ruby":"3.4.2","rails":"8.1.3","client":"glass-ruby","agent":"0.1.0",
+                       "agent_digest":"9c41e07b5d2a8f13","server":"puma"}},
  "sent_at":1790000123.456,
  "dropped":{"txn":0,"span":0,"metric":0,"log":12,"profile":0,"page":0,"llm":0}}
 ```
@@ -40,7 +44,14 @@ it cannot be spoofed.
 - `process.runtime` — whatever versions describe the process: `ruby` and
   `rails`, or `node`, or `go`. `client` is the agent library that sent the
   batch (`glass-ruby`, `glass-node`, `glass-go`) and `agent` is that
-  library's bare version (`0.1.0`).
+  library's bare version (`0.1.0`). `agent_digest` says which copy of the
+  library it is, since apps vendor it and the version does not move with
+  each fix: 16 hex digits of a SHA-256 over every file of its source
+  (`lib/` for the gem, `src/` for the Node client; dotfiles left out), each
+  as its path from there, sorted bytewise, a newline, its bytes, and a
+  newline. Glass works out the same digest for the copies it carries and
+  says when an app runs another (Triage's `client` kind). A client that is
+  built rather than vendored (`glass-go`) leaves it out.
 - `process.kind` — `web`, `worker`, or any short label. With `host` and
   `pid` it identifies the reporting process; every batch is its heartbeat.
 - `process.release` — the deployed revision (git SHA). Stamped on every

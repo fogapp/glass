@@ -17,12 +17,19 @@ module Ingest
     class TooLarge < StandardError; end
     class Unreadable < StandardError; end
 
-    sig { params(request: ActionDispatch::Request).returns(String) }
-    def self.read(request)
-      raw = request.body.read(MAX_WIRE_BYTES + 1).to_s
+    # Text unless `binary` (an OTLP protobuf body), which is the bytes as sent.
+    sig { params(request: ActionDispatch::Request, binary: T::Boolean).returns(String) }
+    def self.read(request, binary: false)
+      # From the start: a form parser may already have read the body
+      # (a sender that labels line protocol as a form, say).
+      body = request.body
+      body.rewind if body.respond_to?(:rewind)
+      raw = body.read(MAX_WIRE_BYTES + 1).to_s.b
       raise TooLarge, "Body exceeds #{MAX_WIRE_BYTES / 1.megabyte} MiB" if raw.bytesize > MAX_WIRE_BYTES
 
       text = gzip?(request, raw) ? inflate(raw) : raw
+      return text.b if binary
+
       text.force_encoding(Encoding::UTF_8)
       text.valid_encoding? ? text : text.scrub("�")
     end

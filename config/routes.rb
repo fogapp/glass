@@ -10,6 +10,16 @@ Rails.application.routes.draw do
   # console session, and shares nothing with the bearer stack.
   post "ingest/v1/batch" => "ingest#batch", as: :ingest_batch
 
+  # The same, for senders that speak a standard instead
+  # (docs/ingest-standards.md): InfluxDB line protocol, v2 and v1 write
+  # APIs, and OTLP/HTTP metrics. Same ingest keys, same path to storage.
+  scope "ingest/influx", controller: :ingest_influx do
+    post "api/v2/write", action: :write_v2
+    post "write", action: :write_v1
+    match "ping", action: :ping, via: %i[get head]
+  end
+  post "ingest/otlp/v1/metrics" => "ingest_otlp#metrics"
+
   # Sign in with fog (fog's docs/signin-contract.md): plain OpenID Connect,
   # so any provider OIDC_ISSUER names works the same way. The console's
   # people only — agents and integrations keep their keys and tokens.
@@ -52,6 +62,13 @@ Rails.application.routes.draw do
       resources :apps, only: %i[index show create update destroy] do
         resources :ingest_keys, only: %i[index create destroy]
       end
+      # A machine connecting itself: it asks for a code, a person approves
+      # it on /connect, and the machine collects a key of its own.
+      resources :device_authorizations, only: %i[create show], param: :user_code do
+        post :token, on: :collection
+        post :approve, on: :member
+        post :deny, on: :member
+      end
 
       # The one read path over telemetry: every chart, table
       # and list in the console is a query posted here.
@@ -86,6 +103,14 @@ Rails.application.routes.draw do
       # ignored for good; deleting it puts the finding back.
       put "triage/:id/dismissal" => "triage#dismiss", as: :triage_dismissal, constraints: { id: /[A-Za-z0-9_-]+/ }
       delete "triage/:id/dismissal" => "triage#restore", constraints: { id: /[A-Za-z0-9_-]+/ }
+      # A finding and Devop: the issue Devop keeps for it, or handing it over.
+      get "triage/:id/devop" => "devop_findings#show", as: :triage_devop, constraints: { id: /[A-Za-z0-9_-]+/ }
+      put "triage/:id/devop" => "devop_findings#update", constraints: { id: /[A-Za-z0-9_-]+/ }
+      delete "triage/:id/devop" => "devop_findings#destroy", constraints: { id: /[A-Za-z0-9_-]+/ }
+
+      # An error-level log line handed to Devop to investigate: read back,
+      # handed over, withdrawn. The line is named by ?app and ?ts.
+      resource :devop_submission, path: "devop/submission", only: %i[show update destroy]
 
       # Every reporting process, and the console's status line.
       get "fleet" => "fleet#index"
@@ -95,6 +120,7 @@ Rails.application.routes.draw do
       resource :app_setting, only: %i[show update], controller: "app_settings" do
         post :test_ntfy
         post :test_fog
+        get :think_models
       end
       get "storage" => "storage#show"
 

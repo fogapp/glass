@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { Hint } from "@/fog-ui/fog/hint";
 
 /** The fields a chart or a top list is grouped by: up to three. */
 export function GroupEditor({ groups, options, onChange }: { groups: string[]; options: string[]; onChange: (next: string[]) => void }) {
@@ -8,9 +9,11 @@ export function GroupEditor({ groups, options, onChange }: { groups: string[]; o
       {groups.map((group) => (
         <span key={group} className="flex items-center gap-1 rounded-[var(--radius-control)] border border-border bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-foreground">
           {group}
-          <button type="button" aria-label={`Remove ${group}`} onClick={() => onChange(groups.filter((entry) => entry !== group))} className="text-muted hover:text-foreground">
-            <X className="h-3 w-3" aria-hidden />
-          </button>
+          <Hint text="Remove">
+            <button type="button" aria-label={`Remove ${group}`} onClick={() => onChange(groups.filter((entry) => entry !== group))} className="text-muted hover:text-foreground">
+              <X className="h-3 w-3" aria-hidden />
+            </button>
+          </Hint>
         </span>
       ))}
       {groups.length < 3 ? (

@@ -5,43 +5,53 @@
 #   2. Solid Queue has NO queue exclusion, so every queue a job targets must
 #      be enumerated here — a job enqueued to a missing queue never runs.
 #
-# Queues by what they wait on. Ingest is not here at all: it is synchronous
-# in the web process and must never depend on the worker.
+# Two worker processes, not one per queue: every Solid Queue process holds
+# its own polling and heartbeat connections on the shared Postgres cluster
+# (plus one per busy thread, on each database it touches) and a few hundred
+# MB of RSS. A worker claims from its queues in the order listed, so each
+# list is a priority order.
 #
-#   default  — small, quick housekeeping.
+# Ingest is not here at all: it is synchronous in the web process and must
+# never depend on the worker. What the worker does for it — tomorrow's
+# partitions, rollups, alerts — is kept where nothing slow can sit in front.
+#
+# fast:
+#   monitor  — monitor evaluation, every minute. First, and off the heavy
+#              worker, so a long rollup or a backup can never delay an alert.
+#   fog      — polling fog (roster, vitals, deploys): waits on the network.
+#   default  — housekeeping: semaphore reclaim, the daily operational prune.
+#              Three threads, so the prune and a slow fog poll together
+#              still leave one for monitors.
+# heavy, one thread:
 #   rollup   — metric and profile rollups, partition upkeep, retention. Heavy
 #              SQL against the telemetry database, one at a time so two
-#              rollups never fight over the same window.
-#   monitor  — monitor evaluation, every minute. Its own worker so a long
-#              rollup can never delay an alert.
-#   fog      — polling fog (roster, vitals, deploys): waits on the network.
-#   backup   — fog-backup/2 artifact production, one at a time.
+#              rollups never fight over the same window — the single thread
+#              is what keeps RollupMetricsJob and MaintainPartitionsJob apart
+#              (each job's limits_concurrency only stops a second copy of
+#              itself). First, so partition upkeep goes next whenever both
+#              are waiting.
+#   backup   — fog-backup/2 artifact production, one at a time. It shares the
+#              thread, so a backup delays rollups by the length of the dump
+#              (the primary database only): partitions are made two days
+#              ahead and rollups are checkpointed, so they catch up.
 default: &default
   dispatchers:
     - polling_interval: 1
       batch_size: 500
   workers:
     - queues:
+        - monitor
+        - fog
         - default
-      threads: 2
+      threads: 3
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 1
     - queues:
         - rollup
-      threads: 1
-      processes: 1
-      polling_interval: 2
-    - queues:
-        - monitor
-        - fog
-      threads: 2
-      processes: 1
-      polling_interval: 2
-    - queues:
         - backup
       threads: 1
       processes: 1
-      polling_interval: 5
+      polling_interval: 2
 
 development:
   <<: *default

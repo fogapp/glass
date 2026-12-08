@@ -29,6 +29,7 @@ test("sends a header and one record per line, and applies the directives in the 
   assert.equal(header.process.kind, "gateway");
   assert.equal(header.process.release, "5cec02a");
   assert.equal(header.process.runtime.client, "glass-node");
+  assert.match(header.process.runtime.agent_digest, /^[0-9a-f]{16}$/, "which copy of the package this is");
   assert.equal(header.dropped.llm, 0);
   assert.equal(headers.authorization, "Bearer glass_ing_test");
   assert.equal(headers["content-encoding"], "gzip");

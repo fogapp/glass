@@ -19,7 +19,7 @@ RSpec.describe "Users", type: :request do
     expect(response).to have_http_status(:ok)
     expect(json.map { |user| user["email"] }).to eq([ "admin@example.com", "guest@example.com" ])
     expect(json.first).to eq("id" => admin.id, "email" => "admin@example.com", "name" => "Test User", "role" => "admin",
-      "household_id" => household.id)
+      "household_id" => household.id, "avatar_url" => nil)
   end
 
   it "answers who is signed in" do

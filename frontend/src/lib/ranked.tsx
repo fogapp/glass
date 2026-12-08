@@ -1,4 +1,4 @@
-import type { Column, ColumnTier } from "@/lib/dataTable";
+import type { Column, ContainerSize } from "@/fog-ui/fog/data-table";
 import { num } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import type { CellValue } from "@/types";
@@ -24,16 +24,17 @@ export function rankedRows<R>(rows: readonly Record<string, CellValue>[] | undef
 }
 
 /**
- * A right-aligned, sortable column of one figure. `tone` colours a cell
- * (`text-negative` past a threshold, `text-muted` for a quieter figure);
- * a null value sorts last and reads "—" unless `format` says otherwise.
+ * A right-aligned, sortable column of one figure, biggest first. `tone`
+ * colours a cell (`text-negative` past a threshold, `text-muted` for a
+ * quieter figure); a null value sorts last and reads "—" unless `format`
+ * says otherwise. `hideBelow` leaves it out of a table narrower than that.
  */
 export function figureColumn<Row>(
   key: string,
   header: string,
   value: (row: Row) => number | null,
   format: (value: number) => string,
-  options: { width?: string; tier?: ColumnTier; tone?: (row: Row) => string | false | null | undefined; muted?: boolean } = {},
+  options: { width?: string; hideBelow?: ContainerSize; tone?: (row: Row) => string | false | null | undefined; muted?: boolean } = {},
 ): Column<Row> {
   return {
     key,
@@ -43,7 +44,9 @@ export function figureColumn<Row>(
       return <span className={cn(figure, options.muted && "text-muted", options.tone?.(row))}>{figureValue === null ? "—" : format(figureValue)}</span>;
     },
     sortValue: value,
-    className: `text-right ${options.width ?? "w-20"}`,
-    ...(options.tier ? { tier: options.tier } : {}),
+    firstDirection: "desc",
+    numeric: true,
+    className: options.width ?? "w-20",
+    ...(options.hideBelow ? { hideBelow: options.hideBelow } : {}),
   };
 }

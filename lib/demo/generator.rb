@@ -3,6 +3,7 @@
 
 require_relative "fleet"
 require_relative "harness"
+require_relative "gateway"
 
 module Demo
   # Fills a development instance with a week of believable telemetry for the
@@ -17,6 +18,7 @@ module Demo
   # 5-minute tier, exactly as the rollup would have left it.
   class Generator
     include Harness
+    include Gateway
 
     USERS = %w[u_6f1d2a90c3b4e571 u_b83c55d1e07a9f24 u_2a90e4417cd8b356 u_d417f3a86b20c9e5].freeze
     ORIGINS = ([ "lan" ] * 16 + [ "vpn" ] * 3 + [ "tunnel" ]).freeze
@@ -57,6 +59,7 @@ module Demo
         write_container(ensure_image(household, image), image)
       end
       write_harness(household)
+      write_gateway(household)
       finish_rollups
       say "done: #{Telemetry::Transaction.count} transactions, #{Telemetry::Span.count} spans, " \
           "#{Telemetry::ModelCall.count} model calls, #{Telemetry::LogLine.count} logs, " \
@@ -154,6 +157,55 @@ module Demo
     def write_points(raw: [], folded: [])
       raw.each_slice(5_000) { |slice| Telemetry::MetricPoint.insert_all!(slice, returning: false, record_timestamps: false) }
       folded.each_slice(5_000) { |slice| Telemetry::MetricPoint5m.insert_all(slice, returning: false, record_timestamps: false) }
+    end
+
+    # A store of metric cells, by series ([name, kind, unit, tags]) and
+    # then by [raw?, bucket]: what `add_cell` and `gauge_cells` fill and
+    # `write_series` writes.
+    def series_store = Hash.new { |hash, key| hash[key] = {} }
+
+    # One observation of a counter or a distribution, into the bucket it
+    # falls in: ten seconds wide inside the raw window, five minutes before.
+    def add_cell(store, series, at, value)
+      raw = at.to_f >= (@now - RAW_METRIC_WINDOW).to_f
+      width = raw ? 10 : 300
+      bucket = [ raw, at.to_i - at.to_i % width ]
+      cell = (store[series][bucket] ||= { n: 0, sum: 0.0, min: value, max: value, last: value,
+                                          sketch: series[1] == "dist" ? Telemetry::Sketch.new : nil })
+      cell[:n] += 1
+      cell[:sum] += value
+      cell[:min] = [ cell[:min], value ].min
+      cell[:max] = [ cell[:max], value ].max
+      cell[:last] = value
+      cell[:sketch]&.add(value)
+    end
+
+    # A gauge over the whole range, from what it reads at a time.
+    def gauge_cells(store, series)
+      raw_from = (@now - RAW_METRIC_WINDOW).to_i
+      (@from.to_i - @from.to_i % 300...raw_from).step(300) do |at|
+        mid = [ yield(Time.at(at + 150)), 0 ].max.to_f
+        store[series][[ false, at ]] = { n: 30, sum: mid * 30, min: mid * 0.96, max: mid * 1.05, last: mid, sketch: nil }
+      end
+      (raw_from - raw_from % 10...@now.to_i).step(10) do |at|
+        sample = [ yield(Time.at(at)), 0 ].max.to_f
+        store[series][[ true, at ]] = { n: 1, sum: sample, min: sample, max: sample, last: sample, sketch: nil }
+      end
+    end
+
+    def write_series(app, store)
+      definitions = store.keys
+      ids = register_series(app, definitions)
+      raw = []
+      folded = []
+      definitions.zip(ids).each do |series, id|
+        store[series].each do |(is_raw, at), cell|
+          row = { series_id: id, ts: Time.at(at).utc, n: cell[:n], sum: cell[:sum], min: cell[:min], max: cell[:max], last: cell[:last],
+                  sketch: cell[:sketch]&.to_pairs }
+          (is_raw ? raw : folded) << row
+        end
+      end
+      write_points(raw: raw, folded: folded)
     end
 
     # ---- shape of the day ------------------------------------------------

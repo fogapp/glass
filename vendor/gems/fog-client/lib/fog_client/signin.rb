@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # FogClient::Signin — the relying-party half of fog-signin/1
-# (fog's docs/signin-contract.md).
+# (fog:docs/signin-contract.md).
 #
 # It is plain OpenID Connect: authorization code with PKCE, pushed
 # authorization requests, ID tokens verified against the provider's keys,
@@ -10,9 +10,11 @@
 # or Authelia and the same code signs people in there. Without them,
 # Signin.config is nil and an app shows only its own sign-in.
 #
-# Zero dependencies, like the rest of this gem: JOSE is done with OpenSSL,
-# for exactly one algorithm (ES256), which is all fog signs with. A token
-# naming any other algorithm is refused before a key is looked at.
+# Zero dependencies, like the rest of this gem — not even the base64 gem,
+# which stopped being a default gem in Ruby 3.4: base64url is pack/unpack.
+# JOSE is done with OpenSSL, for exactly one algorithm (ES256), which is all
+# fog signs with. A token naming any other algorithm is refused before a key
+# is looked at.
 #
 # The pieces are separate on purpose, and the framework glue (a Rails
 # controller in each app) stays thin:
@@ -26,7 +28,6 @@
 #   Linker      what a verified identity means for the app's accounts
 #   Proof       is this app provably running on fog? (fog-only mode)
 
-require "base64"
 require "json"
 require "net/http"
 require "openssl"
@@ -78,31 +79,88 @@ module FogClient
     # forever (for fog: person:<household>/<person>); handle and name may
     # change and are display only.
     #
-    # A visitor (fog's docs/signin-contract.md) is a paired household's
+    # A visitor (fog:docs/signin-contract.md) is a paired household's
     # person, signed in by their own fog: subject and home name their home,
     # and they are never one of this household's people.
+    #
+    # session_exp (unix seconds) is when the app's session for this sign-in
+    # must end: never later than fog's own session (the ID token's
+    # fog_session_exp), and never later than SESSION_CAP — VISITOR_CAP for a
+    # visitor — after the sign-in, whatever the provider says or doesn't.
+    # expires_at is the same as a Time.
+    #
+    # picture is the person's profile picture (fog:docs/signin-contract.md
+    # "Profile"): an https URL the app's pages may draw as an <img> — in its
+    # sidebar, beside what they write — or nil when they have none. It is
+    # fog's, and stays the same when the person changes their picture, so an
+    # app stores it on the account at each sign-in and never copies the
+    # image.
     Identity = Struct.new(:issuer, :subject, :handle, :name, :email, :email_verified, :roles,
-                          :acr, :amr, :sid, :auth_time, :home, :visitor, :id_token, keyword_init: true) do
+                          :acr, :amr, :sid, :auth_time, :home, :visitor, :id_token, :session_exp,
+                          :previous_subjects, :picture, keyword_init: true) do
       def role = Array(roles).first
       def visitor? = visitor == true
+      # The subs this person had under the same issuer before their fog
+      # renewed its identity (fog_previous_sub), oldest first.
+      def previous_subs = Array(previous_subjects)
+      def expires_at = session_exp && Time.at(session_exp)
     end
 
+    # The longest an app's session from one sign-in may last: fog's own
+    # session lifetime, and a visitor's.
+    SESSION_CAP = 30 * 24 * 3600
+    VISITOR_CAP = 12 * 3600
+
+    # session_exp is Identity#session_exp for claims verified at now: the
+    # provider's fog_session_exp when it states one, capped either way.
+    def self.session_exp(claims, now)
+      cap = now + (claims["fog_visitor"] == true ? VISITOR_CAP : SESSION_CAP)
+      stated = claims["fog_session_exp"]
+      stated.is_a?(Integer) ? [stated, cap].min : cap
+    end
+
+    # picture is a picture claim an app may put in an <img src>: an https
+    # URL with a host and no credentials, else nil — never javascript:,
+    # data: or a relative path a provider slipped in.
+    def self.picture(value)
+      return nil unless value.is_a?(String) && value.length <= 2048 && !value.match?(/[\s\\]/)
+
+      uri = URI.parse(value)
+      uri.is_a?(URI::HTTPS) && !uri.host.to_s.empty? && uri.userinfo.nil? ? value : nil
+    rescue URI::InvalidURIError
+      nil
+    end
+
+    # previous_subjects is Identity#previous_subjects for verified claims:
+    # fog_previous_sub's strings, never for a visitor (fog sends none; a
+    # visitor is never carried onto an account), never the sub itself, and
+    # at most a handful — a renewal is rare.
+    def self.previous_subjects(claims)
+      return [] if claims["fog_visitor"] == true
+
+      Array(claims["fog_previous_sub"]).select { |s| s.is_a?(String) && !s.empty? && s != claims["sub"] }.uniq.first(8)
+    end
+
+    # B64 is unpadded base64url (RFC 4648 §5), strict, without the base64 gem.
     module B64
       def self.decode(s)
-        raise Invalid, "malformed base64url" unless s.is_a?(String) && s.match?(/\A[A-Za-z0-9_-]*\z/)
+        raise Invalid, "malformed base64url" unless s.is_a?(String) && s.match?(/\A[A-Za-z0-9_-]*\z/) && s.length % 4 != 1
 
-        Base64.urlsafe_decode64(s + ("=" * ((4 - (s.length % 4)) % 4)))
+        s.tr("-_", "+/").ljust((s.length + 3) / 4 * 4, "=").unpack1("m0")
       rescue ArgumentError
         raise Invalid, "malformed base64url"
       end
 
-      def self.encode(bytes) = Base64.urlsafe_encode64(bytes, padding: false)
+      def self.encode(bytes) = [bytes].pack("m0").tr("+/", "-_").delete("=")
     end
 
     # Provider: discovery and keys. Keys are refetched when a token names one
-    # we have not seen — a rotation — at most every 30 seconds.
+    # we have not seen — a rotation — at most every 30 seconds, and every
+    # KEYS_TTL regardless, so a key the provider retired (fog's emergency
+    # rotation) stops verifying here within minutes, not at the next restart.
     class Provider
       REFETCH_EVERY = 30
+      KEYS_TTL = 300
       DISCOVERY_TTL = 3600
 
       attr_reader :config
@@ -137,7 +195,8 @@ module FogClient
 
       def key(kid)
         @mutex.synchronize do
-          return @keys[kid] if @keys.key?(kid)
+          fresh = @keys_at && @clock.call - @keys_at < KEYS_TTL
+          return @keys[kid] if fresh && @keys.key?(kid)
           return nil if @keys_at && @clock.call - @keys_at < REFETCH_EVERY
         end
         set = @http.get_json(@config.back_channel(endpoint("jwks_uri")))
@@ -175,6 +234,7 @@ module FogClient
         raise Invalid, "not a compact JWS" unless parts.length == 3
 
         header = JSON.parse(B64.decode(parts[0]))
+        raise Invalid, "the header is not a JSON object" unless header.is_a?(Hash)
         raise Invalid, "unexpected algorithm #{header['alg'].inspect}" unless header["alg"] == "ES256"
         raise Invalid, "crit headers are not supported" if header.key?("crit")
         raise Invalid, "embedded keys are not trusted" if header.key?("jwk") || header.key?("jku") || header.key?("x5u")
@@ -192,9 +252,19 @@ module FogClient
         ]).to_der
         raise Invalid, "signature does not verify" unless key.verify("SHA256", der, "#{parts[0]}.#{parts[1]}")
 
-        [header, JSON.parse(B64.decode(parts[1]))]
-      rescue JSON::ParserError, OpenSSL::PKey::PKeyError, ArgumentError
+        claims = JSON.parse(B64.decode(parts[1]))
+        raise Invalid, "the claims are not a JSON object" unless claims.is_a?(Hash)
+
+        [header, claims]
+      rescue JSON::ParserError, OpenSSL::PKey::PKeyError, ArgumentError, TypeError
         raise Invalid, "malformed token"
+      end
+
+      # not_before checks nbf (RFC 7519 §4.1.5) when a token carries one:
+      # fog never sends it, but a token that says it is not yet valid isn't.
+      def self.not_before!(claims, now, skew)
+        return unless claims.key?("nbf")
+        raise Invalid, "not yet valid" unless claims["nbf"].is_a?(Integer) && claims["nbf"] - skew <= now
       end
     end
 
@@ -238,6 +308,22 @@ module FogClient
       rescue OpenSSL::Cipher::CipherError, JSON::ParserError
         raise Invalid, "bad state"
       end
+    end
+
+    # safe_return_to keeps a return address only when it is a path on this
+    # host, and "/" otherwise. A browser drops tabs and newlines from a URL
+    # and reads a backslash as a slash, so "/\t/evil.example" or "/\\evil"
+    # would become another origin: any control character or backslash is
+    # refused outright, and what is left must parse as a bare path.
+    def self.safe_return_to(raw)
+      s = raw.to_s
+      return "/" unless s.start_with?("/") && !s.start_with?("//")
+      return "/" if s.match?(/[\x00-\x1f\x7f\\]/) || !s.valid_encoding?
+
+      u = URI.parse(s)
+      u.scheme.nil? && u.host.nil? && u.userinfo.nil? && u.path.start_with?("/") && !u.path.start_with?("//") ? s : "/"
+    rescue URI::InvalidURIError
+      "/"
     end
 
     def self.secure_compare(a, b)
@@ -327,6 +413,7 @@ module FogClient
         raise Invalid, "authorized party" if c.key?("azp") && c["azp"] != config.client_id
         raise Invalid, "expired" unless c["exp"].is_a?(Integer) && c["exp"] + SKEW > now
         raise Invalid, "issued in the future" unless c["iat"].is_a?(Integer) && c["iat"] - SKEW <= now
+        JWT.not_before!(c, now, SKEW)
         if nonce.nil?
           raise Invalid, "nonce" if c.key?("nonce")
         else
@@ -337,8 +424,10 @@ module FogClient
         Identity.new(issuer: c["iss"], subject: c["sub"], handle: c["preferred_username"], name: c["name"],
                      email: c["email"], email_verified: c["email_verified"] == true, roles: Array(c["roles"]),
                      acr: c["acr"], amr: Array(c["amr"]), sid: c["sid"],
-                     auth_time: c["auth_time"] && Time.at(c["auth_time"]), home: c["fog_home"],
-                     visitor: c["fog_visitor"] == true, id_token: raw)
+                     auth_time: c["auth_time"].is_a?(Integer) ? Time.at(c["auth_time"]) : nil, home: c["fog_home"],
+                     visitor: c["fog_visitor"] == true, id_token: raw, session_exp: Signin.session_exp(c, now),
+                     previous_subjects: Signin.previous_subjects(c),
+                     picture: c["fog_visitor"] == true ? nil : Signin.picture(c["picture"]))
       end
 
       # end_session_url signs the person out of the provider too, returning
@@ -408,7 +497,16 @@ module FogClient
     # token must be before the app ends anyone's sessions.
     class Backchannel
       EVENT = "http://schemas.openid.net/event/backchannel-logout"
-      Logout = Struct.new(:subject, :sid, :jti, keyword_init: true)
+      # fog's own event: end every session started from a sign-in issued
+      # before "before" (unix seconds). fog sends it after an emergency key
+      # rotation, when a leaked key could have minted a sign-in for anyone.
+      # The token's sid is ALL_SID, which no session carries.
+      SESSIONS_REVOKED = "urn:fog:event:sessions-revoked"
+      ALL_SID = "urn:fog:sid:all"
+      # all_before is a Time when the token ends every session from before it.
+      Logout = Struct.new(:subject, :sid, :jti, :all_before, keyword_init: true) do
+        def all? = !all_before.nil?
+      end
 
       def initialize(provider, clock: -> { Time.now })
         @provider, @clock = provider, clock
@@ -424,6 +522,8 @@ module FogClient
         raise Invalid, "issuer" unless c["iss"] == cfg.issuer
         raise Invalid, "audience" unless aud == cfg.client_id || Array(aud).include?(cfg.client_id)
         raise Invalid, "stale" unless c["iat"].is_a?(Integer) && (now - c["iat"]).abs <= 300
+        raise Invalid, "expired" if c.key?("exp") && !(c["exp"].is_a?(Integer) && c["exp"] + Flow::SKEW > now)
+        JWT.not_before!(c, now, Flow::SKEW)
         raise Invalid, "not a logout token" unless c["events"].is_a?(Hash) && c["events"].key?(EVENT)
         raise Invalid, "a logout token never carries a nonce" if c.key?("nonce")
         raise Invalid, "no subject or session" if c["sub"].to_s.empty? && c["sid"].to_s.empty?
@@ -434,6 +534,13 @@ module FogClient
           raise Invalid, "replayed" if @seen.key?(c["jti"])
 
           @seen[c["jti"]] = now
+        end
+        all = c["events"][SESSIONS_REVOKED]
+        if all
+          raise Invalid, "a sessions-revoked token names every session" unless c["sid"] == ALL_SID && c["sub"].nil?
+          raise Invalid, "sessions-revoked needs before" unless all.is_a?(Hash) && all["before"].is_a?(Integer)
+
+          return Logout.new(sid: ALL_SID, jti: c["jti"], all_before: Time.at(all["before"]))
         end
         Logout.new(subject: c["sub"], sid: c["sid"], jti: c["jti"])
       end
@@ -447,8 +554,8 @@ module FogClient
       "not_set_up" => "This app isn't set up yet; someone in its household has to sign in first.",
     }.freeze
 
-    # Linker: what a verified identity means for the app's accounts.
-    # Pure: the app answers the questions, the linker decides.
+    # Linker: what a verified identity means for the app's accounts. Pure:
+    # the app answers the questions, the linker decides.
     #
     #   :sign_in    an account is linked to this identity
     #   :bootstrap  the app has no accounts and this is its admin: the
@@ -464,7 +571,8 @@ module FogClient
     #               refuses — never bootstrap, adopt or link, which are for
     #               this household's people
     module Linker
-      Decision = Struct.new(:action, :account, keyword_init: true)
+      # from: for :carry, the previous subject the account was linked by.
+      Decision = Struct.new(:action, :account, :from, keyword_init: true)
 
       # adapter responds to:
       #   find_by_identity(issuer, subject) -> account | nil
@@ -480,6 +588,18 @@ module FogClient
           return Decision.new(action: :sign_in, account: a)
         end
         return Decision.new(action: :visit) if identity.visitor?
+
+        # fog renewed its identity since this person last signed in: the
+        # issuer vouches, in the token it signed, for the sub they had. Only
+        # a household account is carried; a visitor's under an old sub is
+        # someone else's.
+        identity.previous_subs.reverse_each do |prev|
+          a = adapter.find_by_identity(identity.issuer, prev)
+          next unless a
+          next if adapter.respond_to?(:visitor_account?) && adapter.visitor_account?(a)
+
+          return Decision.new(action: :carry, account: a, from: prev)
+        end
         if (a = adapter.find_by_external_id(identity.subject))
           return Decision.new(action: :adopt, account: a)
         end
@@ -526,6 +646,7 @@ module FogClient
       # typ), naming this issuer and this client, and recent.
       def self.verify(raw, provider, clock: -> { Time.now })
         _, c = JWT.decode(raw, provider, typ: "fog-signin-proof+jwt")
+        JWT.not_before!(c, clock.call.to_i, 60)
         c["issuer"] == provider.config.issuer && c["client_id"] == provider.config.client_id &&
           c["iat"].is_a?(Integer) && (clock.call.to_i - c["iat"]).abs < 300
       rescue Error
@@ -533,7 +654,8 @@ module FogClient
       end
     end
 
-    # Http: just enough Net::HTTP, with short timeouts.
+    # Http: just enough Net::HTTP, bounded like every other call this gem
+    # makes (FogClient.connection).
     class Http
       def get_json(url, bearer: nil)
         req = Net::HTTP::Get.new(URI(url))
@@ -553,7 +675,7 @@ module FogClient
 
       def call(req)
         uri = req.uri
-        res = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 3, read_timeout: 5) { |h| h.request(req) }
+        res = FogClient.connection(uri).request(req)
         body = res.body.to_s.empty? ? {} : JSON.parse(res.body)
         return body if res.is_a?(Net::HTTPSuccess)
 

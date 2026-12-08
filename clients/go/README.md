@@ -1,7 +1,7 @@
 # Glass's Go client
 
 Reports a Go program over `glass-ingest/1`: requests, spans, logs, runtime
-vitals, profiles and `llm` records.
+vitals, profiles, `llm` records and markers.
 
 ```go
 client := glass.New(release)
@@ -12,6 +12,8 @@ go client.Run(ctx)
 
 slog.SetDefault(slog.New(client.LogHandler(slog.NewJSONHandler(os.Stderr, nil))))
 http.ListenAndServe(addr, client.Middleware(mux))
+
+client.Marker(glass.MarkerRestart, "worker started", map[string]any{"queue": "think"})
 ```
 
 `glass.Middleware` and `glass.LogHandler` are the same on whichever client

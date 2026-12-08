@@ -1,15 +1,18 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Send } from "lucide-react";
 import { api } from "@/api/client";
 import { keys } from "@/lib/queryKeys";
 import { cn } from "@/lib/cn";
+import { isErrorLine } from "@/lib/logLine";
 import { levelTone } from "@/lib/logLevels";
 import { formatClock, formatCount, formatDateTime, formatMs, formatPercent, formatUsd, shortSha } from "@/lib/format";
 import { useExploreHref } from "@/lib/explore";
 import { ScopedLink } from "@/components/scope/ScopedLink";
 import { RUN_PHASES, activeMs, linkFor, phaseColor, phaseParts } from "@/lib/runs";
+import { Button } from "@/components/ui/Button";
 import { ErrorState, LoadingState } from "@/components/ui/PageState";
+import { DevopHandover } from "@/pages/logLine/DevopHandover";
 import { hatch } from "@/components/charts/hatch";
 import { PhaseBar } from "@/components/charts/PhaseBar";
 import { AppDot } from "@/components/scope/AppDot";
@@ -17,6 +20,7 @@ import { useAppsBySlug } from "@/hooks/useApps";
 import { useGlassQuery } from "@/lib/glassQuery";
 import { waterfall, type WaterfallRow } from "@/components/telemetry/waterfall";
 import type { App, ListResult, LogRow, TraceModelCall, TraceSpan, TraceTransaction, Trace } from "@/types";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 
 /**
  * A step's colour by its kind. An app's own plumbing and the steps of a run
@@ -167,20 +171,62 @@ export function TraceView({ id }: { id: string }) {
         </section>
       ) : null}
 
-      <section>
-        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Logs in this trace</h3>
-        {logs.data && logs.data.rows.length === 0 ? <p className="text-xs text-muted">No log lines carried this trace id.</p> : null}
-        <ul className="divide-y divide-border rounded-[var(--radius-card)] border border-border bg-surface font-mono text-xs">
-          {(logs.data?.rows as LogRow[] | undefined)?.map((line, index) => (
-            <li key={index} className="flex gap-2 px-2 py-1">
-              <span className="shrink-0 text-muted">{formatClock(line.ts)}</span>
-              <span className={cn("w-10 shrink-0 uppercase", levelTone(line.level))}>{line.level}</span>
-              <span className="min-w-0 break-words text-foreground">{line.message}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <TraceLogs lines={logs.data ? (logs.data.rows as unknown as LogRow[]) : undefined} />
     </div>
+  );
+}
+
+const lineKey = (line: LogRow): string => `${line.app}@${line.ts}~${line.message}`;
+
+/**
+ * The lines written under the trace, newest first. An error among them can
+ * be handed to Devop from here, the same handover a log line's own sheet
+ * offers: the first thing that went wrong is offered already open, the
+ * others behind their button.
+ */
+function TraceLogs({ lines }: { lines: LogRow[] | undefined }) {
+  // Which error's handover is open: undefined until someone chooses, null once they have closed it.
+  const [chosen, setChosen] = useState<string | null>();
+  const first = lines?.findLast((line) => isErrorLine(line) && line.app);
+  const open = chosen === undefined ? (first ? lineKey(first) : null) : chosen;
+  return (
+    <section>
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Logs in this trace</h3>
+      {lines && lines.length === 0 ? <p className="text-xs text-muted">No log lines carried this trace id.</p> : null}
+      <ul className="divide-y divide-border rounded-[var(--radius-card)] border border-border bg-surface font-mono text-xs">
+        {lines?.map((line, index) => {
+          const key = lineKey(line);
+          const handable = isErrorLine(line) && Boolean(line.app);
+          return (
+            <li key={index}>
+              <div className="flex items-start gap-2 px-2 py-1">
+                <span className="shrink-0 text-muted">{formatClock(line.ts)}</span>
+                <span className={cn("w-10 shrink-0 uppercase", levelTone(line.level))}>{line.level}</span>
+                <span className="min-w-0 flex-1 break-words text-foreground">{line.message}</span>
+                {handable ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 shrink-0 px-2 font-sans text-xs"
+                    aria-expanded={open === key}
+                    title="Hand this error to Devop to investigate"
+                    onClick={() => setChosen(open === key ? null : key)}
+                  >
+                    <Send className="h-3.5 w-3.5" aria-hidden />
+                    Devop
+                  </Button>
+                ) : null}
+              </div>
+              {handable && open === key ? (
+                <div className="px-2 pb-2 font-sans">
+                  <DevopHandover line={line} />
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -237,55 +283,86 @@ function RunSummary({ run, app }: { run: TraceTransaction; app: App | undefined 
   );
 }
 
+/** A model call has no id of its own on the wire: each is keyed by where it stands in the run. */
+interface CallRow {
+  index: number;
+  call: TraceModelCall;
+  /** Everything it was sent: fresh, read from cache and written to it. */
+  input: number;
+}
+
+const callCell = "tabular text-foreground";
+
+function modelCallColumns(startedAt: number): Column<CallRow>[] {
+  return [
+    { key: "at", header: "at", cellClassName: "tabular text-muted", cell: ({ call }) => `+${formatMs((call.ts - startedAt) * 1000)}` },
+    {
+      key: "for",
+      header: "for",
+      cellClassName: "text-foreground",
+      cell: ({ call }) => (
+        <>
+          {call.purpose}
+          {call.round !== null ? <span className="text-muted"> · round {call.round + 1}</span> : null}
+          {call.retry_of ? <span className="text-warning"> · retry</span> : null}
+        </>
+      ),
+    },
+    {
+      key: "model",
+      header: "model",
+      cellClassName: "max-w-48 truncate text-foreground",
+      cell: ({ call }) => <span title={`${call.provider} · ${call.served ?? call.model}`}>{call.served ?? call.model}</span>,
+    },
+    {
+      key: "input",
+      header: "input",
+      numeric: true,
+      cellClassName: callCell,
+      cell: ({ call, input }) => (
+        <>
+          {formatCount(input)}
+          {call.estimated ? <span className="text-muted" title="The provider gave no usage; counted from text length">~</span> : null}
+        </>
+      ),
+    },
+    { key: "cached", header: "cached", numeric: true, cellClassName: "tabular text-muted", cell: ({ call, input }) => (input > 0 ? formatPercent(call.cache_read / input, 0) : "—") },
+    { key: "output", header: "output", numeric: true, cellClassName: callCell, cell: ({ call }) => formatCount(call.tokens_out) },
+    { key: "ttft", header: "first token", numeric: true, cellClassName: callCell, cell: ({ call }) => formatMs(call.ttft) },
+    { key: "took", header: "took", numeric: true, cellClassName: callCell, cell: ({ call }) => formatMs(call.duration) },
+    {
+      key: "cost",
+      header: "cost",
+      numeric: true,
+      cellClassName: callCell,
+      cell: ({ call }) => <span title={call.cost_source ?? undefined}>{call.cost_source === "shadow" ? <span className="text-muted">({formatUsd(call.cost)})</span> : formatUsd(call.cost)}</span>,
+    },
+    {
+      key: "ended",
+      header: "ended",
+      cellClassName: ({ call }) => (call.status === "error" ? "text-negative" : "text-muted"),
+      cell: ({ call }) => (call.status === "error" ? (call.error ?? "error") : (call.stop ?? "—")),
+    },
+  ];
+}
+
 function ModelCalls({ calls, startedAt }: { calls: TraceModelCall[]; startedAt: number }) {
+  const rows = calls.map((call, index) => ({ index, call, input: call.tokens_in + call.cache_read + call.cache_write }));
   const cost = calls.reduce((sum, call) => sum + (call.cost_source === "shadow" ? 0 : call.cost), 0);
   return (
     <section>
       <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
         Model calls <span className="font-normal normal-case tracking-normal">· {formatUsd(cost)}</span>
       </h3>
-      <div className="overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface">
-        <table className="w-full text-left font-mono text-xs">
-          <thead className="text-[10px] uppercase tracking-wider text-muted">
-            <tr className="border-b border-border">
-              {["at", "for", "model", "input", "cached", "output", "first token", "took", "cost", "ended"].map((heading, index) => (
-                <th key={heading} className={cn("px-2 py-1 font-semibold", index >= 3 && index <= 8 && "text-right")}>
-                  {heading}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="tabular">
-            {calls.map((call, index) => {
-              const input = call.tokens_in + call.cache_read + call.cache_write;
-              return (
-                <tr key={index} className="border-b border-border/60 last:border-0">
-                  <td className="px-2 py-1 text-muted">+{formatMs((call.ts - startedAt) * 1000)}</td>
-                  <td className="px-2 py-1 text-foreground">
-                    {call.purpose}
-                    {call.round !== null ? <span className="text-muted"> · round {call.round + 1}</span> : null}
-                    {call.retry_of ? <span className="text-warning"> · retry</span> : null}
-                  </td>
-                  <td className="max-w-48 truncate px-2 py-1 text-foreground" title={`${call.provider} · ${call.served ?? call.model}`}>
-                    {call.served ?? call.model}
-                  </td>
-                  <td className="px-2 py-1 text-right text-foreground">
-                    {formatCount(input)}
-                    {call.estimated ? <span className="text-muted" title="The provider gave no usage; counted from text length">~</span> : null}
-                  </td>
-                  <td className="px-2 py-1 text-right text-muted">{input > 0 ? formatPercent(call.cache_read / input, 0) : "—"}</td>
-                  <td className="px-2 py-1 text-right text-foreground">{formatCount(call.tokens_out)}</td>
-                  <td className="px-2 py-1 text-right text-foreground">{formatMs(call.ttft)}</td>
-                  <td className="px-2 py-1 text-right text-foreground">{formatMs(call.duration)}</td>
-                  <td className="px-2 py-1 text-right text-foreground" title={call.cost_source ?? undefined}>
-                    {call.cost_source === "shadow" ? <span className="text-muted">({formatUsd(call.cost)})</span> : formatUsd(call.cost)}
-                  </td>
-                  <td className={cn("px-2 py-1", call.status === "error" ? "text-negative" : "text-muted")}>{call.status === "error" ? (call.error ?? "error") : (call.stop ?? "—")}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="rounded-[var(--radius-card)] border border-border bg-surface">
+        <DataTable
+          caption="The model calls this run made, in order"
+          columns={modelCallColumns(startedAt)}
+          rows={rows}
+          rowKey={(row) => String(row.index)}
+          density="compact"
+          tableClassName="font-mono"
+        />
       </div>
     </section>
   );

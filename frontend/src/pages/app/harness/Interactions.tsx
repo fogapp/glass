@@ -4,10 +4,10 @@ import { Heatmap } from "@/components/charts/Heatmap";
 import { BarList } from "@/components/charts/BarList";
 import { PhaseBar } from "@/components/charts/PhaseBar";
 import { RunList } from "@/components/telemetry/RunList";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import { Failures } from "@/components/ui/Failures";
 import { EmptyState, QueryState } from "@/components/ui/PageState";
-import type { Column, SortState } from "@/lib/dataTable";
+import type { SortState } from "@/fog-ui/fog/table-engine";
 import { useGlassBatch } from "@/lib/glassQuery";
 import { useScope } from "@/lib/scope";
 import { useScopedNavigate } from "@/lib/scopeHref";
@@ -42,7 +42,7 @@ export function InteractionsTab({ app }: { app: App }) {
   const scope = useScope();
   const { live } = scope;
   const navigate = useScopedNavigate();
-  const [sort, setSort] = useState<SortState>({ key: "count", direction: "desc" });
+  const [sort, setSort] = useState<SortState | null>({ key: "count", direction: "desc" });
   const filter = `app:${app.slug} kind:run`;
   const { batch, answer, failures } = useGlassBatch(
     {
@@ -82,22 +82,22 @@ export function InteractionsTab({ app }: { app: App }) {
       cell: (row) => (
         <span className="whitespace-nowrap font-mono text-[13px] text-foreground">
           {row.name}
-          {/* On a phone the "where" column is folded in here. */}
-          <span className="block font-sans text-xs text-muted md:hidden">{row.channel ?? row.trigger ?? ""}</span>
+          {/* Where the "where" column is left out, it is folded in here. */}
+          <span className="block font-sans text-xs text-muted @2xl:hidden">{row.channel ?? row.trigger ?? ""}</span>
         </span>
       ),
       sortValue: (row) => row.name,
     },
-    { key: "channel", header: "Where", cell: (row) => <span className="text-xs text-muted">{row.channel ?? row.trigger ?? "—"}</span>, sortValue: (row) => row.channel ?? row.trigger, className: "w-24", tier: "tablet" },
-    { key: "phases", header: "Where the time goes", cell: (row) => <PhaseBar parts={row.phases} format={formatMs} legend={false} height="h-2" />, className: "w-56", tier: "tablet" },
+    { key: "channel", header: "Where", cell: (row) => <span className="text-xs text-muted">{row.channel ?? row.trigger ?? "—"}</span>, sortValue: (row) => row.channel ?? row.trigger, className: "w-24", hideBelow: "2xl" },
+    { key: "phases", header: "Where the time goes", cell: (row) => <PhaseBar parts={row.phases} format={formatMs} legend={false} height="h-2" />, className: "w-56", hideBelow: "2xl" },
     figureColumn("count", "Runs", (row) => row.count, formatCount),
-    figureColumn("p50", "p50", (row) => row.p50, formatMs, { tier: "tablet" }),
+    figureColumn("p50", "p50", (row) => row.p50, formatMs, { hideBelow: "2xl" }),
     figureColumn("p95", "p95", (row) => row.p95, formatMs),
-    figureColumn("ttft", "First text p95", (row) => row.ttft, formatMs, { muted: true, width: "w-28", tier: "desktop" }),
-    figureColumn("wait", "Waiting", (row) => row.wait, (value) => (value > 0 ? formatMs(value) : "—"), { muted: true, width: "w-24", tier: "desktop" }),
+    figureColumn("ttft", "First text p95", (row) => row.ttft, formatMs, { muted: true, width: "w-28", hideBelow: "4xl" }),
+    figureColumn("wait", "Waiting", (row) => row.wait, (value) => (value > 0 ? formatMs(value) : "—"), { muted: true, width: "w-24", hideBelow: "4xl" }),
     figureColumn("cost", "Spent", (row) => row.cost, formatUsd),
-    figureColumn("errors", "Errors", (row) => row.errorRate, formatPercent, { tier: "tablet", tone: (row) => row.errorRate > 0.05 && "text-negative" }),
-    figureColumn("untracked", "Untracked", (row) => row.untracked, formatPercent, { width: "w-24", tier: "desktop", tone: (row) => (row.untracked > 0.1 ? "text-warning" : "text-muted") }),
+    figureColumn("errors", "Errors", (row) => row.errorRate, formatPercent, { hideBelow: "2xl", tone: (row) => row.errorRate > 0.05 && "text-negative" }),
+    figureColumn("untracked", "Untracked", (row) => row.untracked, formatPercent, { width: "w-24", hideBelow: "4xl", tone: (row) => (row.untracked > 0.1 ? "text-warning" : "text-muted") }),
   ], []);
 
   return (
@@ -118,7 +118,7 @@ export function InteractionsTab({ app }: { app: App }) {
             rowKey={(row) => row.key}
             sort={sort}
             onSortChange={setSort}
-            fluid
+            fixed
             detail={(row) => (
               <div className="flex flex-wrap items-center gap-4">
                 <PhaseBar parts={row.phases} format={formatMs} className="min-w-64 flex-1" />

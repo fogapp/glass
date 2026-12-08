@@ -12,6 +12,8 @@ export interface User {
   name: string;
   role: UserRole;
   household_id: string;
+  /** fog's address for their picture (signin-contract › Profile); null draws initials. */
+  avatar_url: string | null;
 }
 
 export interface WebauthnCredential {
@@ -208,6 +210,12 @@ export interface Settings {
     last_tested_at: string | null;
     last_test_ok: boolean | null;
     last_test_message: string | null;
+  };
+  /** Settings › Triage: think's embedding model, which places problems said in other words together. */
+  triage: {
+    embedding_model: string | null;
+    /** Whether fog connected think to Glass (THINK_URL). */
+    think_connected: boolean;
   };
 }
 
@@ -476,6 +484,42 @@ export interface LogRow {
   attrs: Record<string, unknown>;
 }
 
+/** What Devop has on a log line or Triage finding (`/devop/submission`, `/triage/:id/devop`). Devop's words: rendered as text. */
+export interface DevopHandover {
+  /** Whether Devop is connected at all; without it nothing can be handed over. */
+  connected: boolean;
+  /** Its key at Devop: the same message (or finding) handed over again is the same problem. */
+  key: string;
+  /** null when it was never handed over, and Devop isn't watching it itself. */
+  submission: DevopSubmission | null;
+}
+
+export interface DevopSubmission {
+  /** standing · withdrawn · unwatched (about a system muted in Devop) · watched (a Triage finding Devop found itself; nothing handed over). */
+  state: string | null;
+  severity: string | null;
+  submitted_at: number | null;
+  last_submitted_at: number | null;
+  withdrawn_at: number | null;
+  issue: {
+    /** The issue in Devop's console, when Devop knows its own address. */
+    url: string | null;
+    state: string | null;
+    muted: boolean;
+    investigation: {
+      /** queued · running · succeeded · failed · cancelled. */
+      status: string | null;
+      error: string | null;
+      finished_at: number | null;
+      summary: string | null;
+      cause: string | null;
+      classification: string | null;
+      confidence: string | null;
+    } | null;
+    fix: { state: string | null; outcome: string | null; title: string | null; pull_url: string | null } | null;
+  } | null;
+}
+
 // ---- traces -----------------------------------------------------------
 
 export interface TraceTransaction extends Partial<RunFields> {
@@ -690,7 +734,9 @@ export interface TriageFinding {
   name: string;
   title: string;
   summary: string;
-  figures: Record<string, string | number | boolean | null>;
+  figures: Record<string, string | number | boolean | null | string[]>;
+  /** The problem with its app taken out (`sig:` and 32 hex): the same in another app is the same problem. */
+  signature?: string | null;
   /** Someone's answer to it (TriageSerializer.dismissal_json); on a listed finding, a dismissal it has outgrown. */
   dismissal: TriageDismissal | null;
 }

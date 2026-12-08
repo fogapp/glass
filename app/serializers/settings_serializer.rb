@@ -19,6 +19,12 @@ module SettingsSerializer
         ignored_apps: setting.fog_ignored_apps,
         last_tested_at: setting.fog_last_tested_at, last_test_ok: setting.fog_last_test_ok, last_test_message: setting.fog_last_test_message
       },
+      triage: {
+        embedding_model: setting.triage_embedding_model,
+        # Whether fog connected think (THINK_URL, THINK_API_KEY): without it
+        # there is no model to choose.
+        think_connected: ThinkClient.from_env.present?
+      },
       retention: Telemetry::Tables::ALL.map { |table|
         { table: table.name, label: table.label, days: setting.retention_for(table), default_days: table.retention_days,
           max_days: table.max_retention_days, overridden: setting.retention_days.key?(table.name) }

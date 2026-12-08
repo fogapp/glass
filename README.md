@@ -47,6 +47,7 @@ and an app starts reporting to it with two environment variables.
 | The agent for Go programs | [`clients/go/`](clients/go/README.md) |
 | The browser script the agents serve | `clients/browser/` |
 | The wire protocol the agents speak | [`docs/ingest-protocol.md`](docs/ingest-protocol.md) |
+| Metrics from InfluxDB and OTLP senders (Proxmox, Telegraf, OpenTelemetry) | [`docs/ingest-standards.md`](docs/ingest-standards.md) |
 | The conformance kit every agent is tested against | `spec/fixtures/ingest/` |
 
 ## Reporting from an app

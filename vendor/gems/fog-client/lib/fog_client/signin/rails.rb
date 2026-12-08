@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # FogClient::Signin::Rails — the controller half every Rails app in the fleet
-# shares (fog's docs/signin-contract.md). Include it into a controller that
+# shares (fog:docs/signin-contract.md). Include it into a controller that
 # skips the app's own authentication, route its four actions, and supply an
 # adapter; the app keeps its own users, sessions and roles.
 #
@@ -25,11 +25,27 @@
 #   bootstrap!(identity)                     -> account   the first admin
 #   provision!(identity)                     -> account   a new account
 #   link!(account, identity)                 -> void      remember the pair
+#   carry!(account, identity, from:)         -> void      optional: the account
+#                                               was linked by `from`, a sub
+#                                               this person had before their
+#                                               fog renewed its identity
+#                                               (fog_previous_sub); move that
+#                                               link to identity.subject.
+#                                               Without it the kit calls link!,
+#                                               and the old pair stays behind
 #   authenticate_local(login, password)      -> account | nil      (link page)
 #   account_from_request(request)            -> account | nil      optional: the
 #                                               app's own signed-in session, for
 #                                               apps without passwords
 #   apply_role!(account, role)               -> void
+#   refresh_profile!(account, identity)      -> void      optional: called at
+#                                               every sign-in, after link! and
+#                                               apply_role!, to keep the
+#                                               account's name and picture
+#                                               (identity.name,
+#                                               identity.picture) fog's. A
+#                                               raise is reported and the
+#                                               sign-in carries on
 #   visit!(identity)                         -> account   optional: a visitor's
 #                                               account; without it the
 #                                               app hosts no visitors. Raise
@@ -40,11 +56,26 @@
 #                                               account is a visitor's, so a
 #                                               visitor never signs in as anyone
 #                                               else, nor anyone else as one
-#   start_session!(account, identity)        -> String    a one-time handoff code
+#   start_session!(account, identity, expires_at:) -> String  a one-time handoff
+#                                               code. The session it starts
+#                                               must end by expires_at
+#                                               (identity.expires_at): fog's
+#                                               own session's end, capped at
+#                                               30 days (12 hours for a
+#                                               visitor). An adapter whose
+#                                               start_session! takes no
+#                                               expires_at must read
+#                                               identity.expires_at itself
 #   end_sessions!(sid:, subject:, issuer:)   -> Integer   how many ended; issuer
 #                                               is passed when the method takes it,
 #                                               so logout-by-subject touches only
 #                                               this provider's identities
+#   end_all_sessions!(before:, issuer:)      -> Integer   end every session started
+#                                               from a sign-in before `before` (a
+#                                               Time): fog's emergency key rotation.
+#                                               Without it the kit answers 501, so
+#                                               fog keeps trying and its Inbox says
+#                                               the app hasn't heard
 #
 # The controller may define signin_required_acr (e.g.
 # "urn:fog:acr:phr" for an app that holds money): it is requested at start
@@ -62,12 +93,17 @@
 #   - Prune sessions whose handoff was never redeemed.
 #   - Don't rate-limit link yourself: the kit does (as "fog-link"), and a
 #     second limit on the same action halves it.
+#   - End every session by identity.expires_at, which start_session!
+#     receives: an app session never outlives the fog session it came from,
+#     the end the ID token states (fog_session_exp). fog also sends a
+#     back-channel logout then; the cap holds even when that is lost.
 #   - Hosting visitors: never let a visitor mint a credential that outlives
-#     the visit (API tokens, passkeys, device pairings); cap their sessions
-#     at fog's visitor session (12 hours); never count them as household
+#     the visit (API tokens, passkeys, device pairings); their expires_at is
+#     the visit's end, at most 12 hours; never count them as household
 #     accounts (account_count) or let them be admin.
 # Nothing here matches accounts by email: an existing account is linked only
-# by its owner signing in to it once (Linker, :link).
+# by its owner signing in to it once (Linker, :link), or carried from the sub
+# fog itself says they had before renewing its identity (Linker, :carry).
 
 require "json"
 require "securerandom"
@@ -81,6 +117,31 @@ module FogClient
       LINK_COOKIE = "__Host-fog_link"
       PENDING_TTL = 600
       PHR = "urn:fog:acr:phr"
+
+      # Whether the adapter's start_session! takes expires_at:. Read from the
+      # method as written: sorbet-runtime replaces a method that has a sig
+      # with a (*args, **kwargs, &blk) wrapper, which would otherwise look as
+      # if it takes any keyword — and every typed adapter would be handed one
+      # it refuses, failing every sign-in.
+      def self.takes_expires_at?(adapter)
+        method = adapter.method(:start_session!)
+        if defined?(::T::Utils) && ::T::Utils.respond_to?(:signature_for_method)
+          method = ::T::Utils.signature_for_method(method)&.method || method
+        end
+        method.parameters.any? { |kind, name| name == :expires_at || kind == :keyrest }
+      end
+
+      # Hands the adapter the name and picture fog states at this sign-in,
+      # when it keeps them. Best-effort: a profile that fails to save never
+      # costs the person their sign-in, so the error is returned to report.
+      def self.refresh_profile(adapter, account, identity)
+        return nil unless adapter.respond_to?(:refresh_profile!)
+
+        adapter.refresh_profile!(account, identity)
+        nil
+      rescue StandardError => e
+        e
+      end
 
       # The link step takes passwords: limit it like the app's own sign-in.
       def self.included(base)
@@ -121,7 +182,7 @@ module FogClient
         adapter = signin_adapter
         decision = FogClient::Signin::Linker.resolve(identity, adapter, admin_role: adapter.admin_role)
         account = case decision.action
-                  when :sign_in, :adopt then decision.account
+                  when :sign_in, :adopt, :carry then decision.account
                   when :refuse
                     raise FogClient::Signin::Denied.new("visitor_mismatch", "visitor and account disagree")
                   when :bootstrap then adapter.bootstrap!(identity)
@@ -138,7 +199,11 @@ module FogClient
                     pending = seal_pending(identity, return_to, link_binding)
                     return redirect_to("/auth/link##{URI.encode_www_form('pending' => pending)}")
                   end
-        adapter.link!(account, identity) unless decision.action == :sign_in
+        if decision.action == :carry && adapter.respond_to?(:carry!)
+          adapter.carry!(account, identity, from: decision.from)
+        elsif decision.action != :sign_in
+          adapter.link!(account, identity)
+        end
         finish_sign_in(adapter, account, identity, return_to)
       rescue FogClient::Signin::Denied => e
         redirect_to "/login##{URI.encode_www_form('signin_error' => e.code)}"
@@ -182,7 +247,8 @@ module FogClient
 
         adapter.link!(account, identity)
         adapter.apply_role!(account, identity.role) if identity.role
-        code = adapter.start_session!(account, identity)
+        refresh_profile(adapter, account, identity)
+        code = start_session(adapter, account, identity)
         clear_link_cookie
         render json: { handoff: code, return_to: pending["return_to"] }
       rescue FogClient::Signin::Denied => e
@@ -201,8 +267,17 @@ module FogClient
         return head(:not_found) unless flow
 
         out = signin_backchannel.verify(params.require(:logout_token).to_s)
-        subject = out.sid.to_s.empty? ? out.subject : nil
         adapter = signin_adapter
+        response.headers["Cache-Control"] = "no-store"
+        if out.all?
+          # Every session from before the rotation, whoever it names: a
+          # leaked key could have signed anyone in.
+          return head(:not_implemented) unless adapter.respond_to?(:end_all_sessions!)
+
+          adapter.end_all_sessions!(before: out.all_before, issuer: signin_config.issuer)
+          return head(:ok)
+        end
+        subject = out.sid.to_s.empty? ? out.subject : nil
         takes_issuer = adapter.method(:end_sessions!).parameters.any? { |_, name| name == :issuer }
         if takes_issuer
           adapter.end_sessions!(sid: out.sid, subject: subject, issuer: signin_config.issuer)
@@ -220,11 +295,31 @@ module FogClient
 
       def finish_sign_in(adapter, account, identity, return_to)
         adapter.apply_role!(account, identity.role) if identity.role
-        code = adapter.start_session!(account, identity)
+        refresh_profile(adapter, account, identity)
+        code = start_session(adapter, account, identity)
         redirect_to "/auth/complete##{URI.encode_www_form('handoff' => code, 'return_to' => return_to)}"
       end
 
+      def refresh_profile(adapter, account, identity)
+        error = FogClient::Signin::Rails.refresh_profile(adapter, account, identity)
+        return unless error
+
+        ::Rails.logger.warn("fog sign-in: refresh_profile! failed: #{error.class}: #{error.message}")
+        report(error)
+      end
+
       def signin_config = FogClient::Signin.config
+
+      # start_session asks the adapter for a session that ends by the
+      # identity's expires_at, handed over as a keyword when the adapter's
+      # start_session! takes it.
+      def start_session(adapter, account, identity)
+        if FogClient::Signin::Rails.takes_expires_at?(adapter)
+          adapter.start_session!(account, identity, expires_at: identity.expires_at)
+        else
+          adapter.start_session!(account, identity)
+        end
+      end
 
       def signin_provider
         cfg = signin_config
@@ -251,11 +346,9 @@ module FogClient
         @backchannels[provider.object_id] ||= FogClient::Signin::Backchannel.new(provider)
       end
 
-      # A return path is a path on this host, nothing else.
-      def safe_return_to(raw)
-        s = raw.to_s
-        s.start_with?("/") && !s.start_with?("//") && !s.include?("\\") ? s : "/"
-      end
+      # A return path is a path on this host, nothing else
+      # (FogClient::Signin.safe_return_to).
+      def safe_return_to(raw) = FogClient::Signin.safe_return_to(raw)
 
       # Set on the response directly: API-only apps run without the cookie
       # middleware, and this is the one cookie they need. Reading it back is

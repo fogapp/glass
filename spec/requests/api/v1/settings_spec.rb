@@ -23,6 +23,33 @@ RSpec.describe "Settings", type: :request do
     expect(response).to have_http_status(:unprocessable_content)
   end
 
+  describe "Triage's embedding model" do
+    around do |example|
+      previous = ENV.to_h.slice("THINK_URL", "THINK_API_KEY")
+      example.run
+    ensure
+      %w[THINK_URL THINK_API_KEY].each { |name| previous.key?(name) ? ENV[name] = previous[name] : ENV.delete(name) }
+    end
+
+    it "is chosen from what think answers for, and cleared by saving it blank" do
+      ENV.delete("THINK_URL")
+      get "/api/v1/app_setting/think_models", headers: auth_headers(admin)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json["errors"].sole).to start_with("think isn't connected")
+
+      ENV.update("THINK_URL" => "http://think:8081", "THINK_API_KEY" => "tk_think")
+      stub_request(:get, "http://think:8081/v1/models").with(headers: { "Authorization" => "Bearer tk_think" })
+        .to_return(status: 200, body: { data: [ { id: "qwen-embed" }, { id: "chat" } ] }.to_json, headers: { "Content-Type" => "application/json" })
+      get "/api/v1/app_setting/think_models", headers: auth_headers(admin)
+      expect(json).to eq("models" => %w[chat qwen-embed])
+
+      patch "/api/v1/app_setting", params: { triage_embedding_model: "qwen-embed" }, headers: auth_headers(admin), as: :json
+      expect(json["triage"]).to eq("embedding_model" => "qwen-embed", "think_connected" => true)
+      patch "/api/v1/app_setting", params: { triage_embedding_model: "" }, headers: auth_headers(admin), as: :json
+      expect(json.dig("triage", "embedding_model")).to be_nil
+    end
+  end
+
   it "lists the fog apps removed from Glass and follows one again" do
     AppSetting.current.update!(fog_ignored_apps: %w[syncthing minio])
     get "/api/v1/app_setting", headers: auth_headers(admin)

@@ -1,29 +1,46 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, type CSSProperties } from "react";
+import { HintProvider } from "@/fog-ui/fog/hint";
 import { Outlet, useLocation } from "react-router-dom";
-import { Command, LogOut, Menu as MenuIcon, Moon, Sun, X } from "lucide-react";
+import { Command, Moon, Sun } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { BREAKPOINTS, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTheme } from "@/hooks/useTheme";
-import { cn } from "@/lib/cn";
 import { ScopeProvider } from "@/lib/scope";
 import { useScopedNavigate } from "@/lib/scopeHref";
 import { ScopedNavLink } from "@/components/scope/ScopedLink";
 import { Toasts } from "@/components/ui/Toast";
 import { RouteErrorBoundary } from "@/components/layout/RouteErrorBoundary";
 import { LoadingState } from "@/components/ui/PageState";
-import { IconButton } from "@/components/ui/IconButton";
+import { BrandMark } from "@/components/layout/BrandMark";
 import { NAV } from "@/components/layout/nav";
 import { AppPicker } from "@/components/scope/AppPicker";
 import { TimeRangePicker } from "@/components/scope/TimeRangePicker";
 import { isTyping } from "@/lib/keyboard";
 import { StatusLine } from "@/components/layout/StatusLine";
 import { CommandPalette } from "@/components/layout/CommandPalette";
+import { SidebarBrand, SidebarDock, SidebarMobileBar } from "@/fog-ui/fog/sidebar";
+import { DropdownMenuItem } from "@/fog-ui/ui/dropdown-menu";
+import { Dialog } from "@/components/ui/Dialog";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  useSidebar,
+} from "@/fog-ui/ui/sidebar";
 
 /**
- * The console frame: an icon rail at the left, a scope bar
- * across the top that every page obeys, the page, and a status line along
- * the bottom. The frame never reloads; pages change the canvas. Below `lg`
- * the rail folds into a drawer.
+ * The console frame: fog-ui's sidebar (fog-ui SIDEBAR.md) at the left, a
+ * scope bar across the top that every page obeys, the page, and a status
+ * line along the bottom. The frame never reloads; pages change the canvas.
+ *
+ * The sidebar starts folded to its icons — a console wants the width for
+ * the canvas — and remembers being opened (⌘B, in fog-ui's cookie). On a
+ * phone it is a sheet, opened from the bar across the top.
  *
  * Keyboard: ⌘K the palette; `g` then a letter jumps to a section; `?` lists
  * the rest; the scope bar has its own (`t`, `[`, `]`, `l`).
@@ -31,19 +48,27 @@ import { CommandPalette } from "@/components/layout/CommandPalette";
 export function AppShell() {
   return (
     <ScopeProvider>
-      <Frame />
+      <SidebarProvider defaultOpen={startsOpen()} style={{ "--sidebar-width": "14rem" } as CSSProperties} className="h-dvh overflow-hidden">
+        <Frame />
+      </SidebarProvider>
     </ScopeProvider>
   );
 }
 
+/** Folded to icons unless this browser opened it last (fog-ui's cookie). */
+const startsOpen = () => document.cookie.split("; ").includes("sidebar_state=true");
+
+/** Rows are muted until hovered, and the current section wears the primary tint. */
+const ROW = "text-muted hover:text-foreground data-[active=true]:bg-primary/10 data-[active=true]:text-primary";
+
+/** Settings is the dock's cog, not a row; `g s` still goes there. */
+const ROWS = NAV.filter(({ to }) => to !== "/settings");
+
 function Frame() {
-  const { user, signOut } = useAuth();
-  const { theme, toggle } = useTheme();
   const { pathname } = useLocation();
   // Moving between sections keeps the scope: the range you were reading in is the one you arrive in.
   const navigate = useScopedNavigate();
-  const wide = useMediaQuery(BREAKPOINTS.lg);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { setOpenMobile } = useSidebar();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
@@ -51,11 +76,6 @@ function Frame() {
   useEffect(() => {
     document.title = section ? `${section} · Glass` : "Glass";
   }, [section]);
-
-  useEffect(() => setDrawerOpen(false), [pathname]);
-  useEffect(() => {
-    if (wide) setDrawerOpen(false);
-  }, [wide]);
 
   // `g` then a letter, within a second; ⌘K; `?`.
   useEffect(() => {
@@ -69,7 +89,7 @@ function Frame() {
       if (isTyping(event)) return;
       if (event.key === "Escape") {
         setHelpOpen(false);
-        setDrawerOpen(false);
+        setOpenMobile(false);
         return;
       }
       if (event.key === "?") {
@@ -89,107 +109,105 @@ function Frame() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [navigate]);
+  }, [navigate, setOpenMobile]);
 
   return (
-    <div className="flex h-dvh overflow-hidden">
-      {drawerOpen ? (
-        <button type="button" aria-label="Close navigation" onClick={() => setDrawerOpen(false)} className="fixed inset-0 z-30 bg-background/60 lg:hidden" />
-      ) : null}
+    <>
+      <GlassSidebar onPalette={() => setPaletteOpen(true)} />
 
-      <aside
-        id="app-navigation"
-        aria-label="Navigation"
-        className={cn(
-          "flex h-dvh w-56 shrink-0 flex-col border-r border-border bg-surface lg:w-14",
-          "lg:sticky lg:top-0 lg:flex lg:translate-x-0",
-          drawerOpen ? "fixed inset-y-0 left-0 z-40 shadow-xl" : "hidden",
-        )}
-      >
-        <div className="flex h-11 items-center justify-between px-3 lg:justify-center lg:px-0">
-          <ScopedNavLink to="/" className="flex items-center gap-2" aria-label="Glass home">
-            <span className="grid h-6 w-6 place-items-center rounded-md bg-primary text-primary-foreground" aria-hidden>
-              <span className="block h-2 w-2 rounded-full bg-primary-foreground shadow-[0_0_8px_var(--color-primary-foreground)]" />
-            </span>
-            <span className="text-sm font-semibold text-foreground lg:hidden">Glass</span>
-          </ScopedNavLink>
-          <IconButton label="Close navigation" size="md" onClick={() => setDrawerOpen(false)} className="lg:hidden">
-            <X className="h-4 w-4" aria-hidden />
-          </IconButton>
-        </div>
+      {/* The sidebar sets its own tooltip provider with no delay; the pages keep fog's. */}
+      <HintProvider>
+        <SidebarInset className="min-h-0 min-w-0">
+          <SidebarMobileBar mark={<BrandMark />} name="Glass" link={<ScopedNavLink to="/" />} />
+          <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-surface px-2 sm:px-3">
+            <p className="hidden min-w-0 truncate text-sm font-medium text-foreground sm:block">{section ?? "Glass"}</p>
+            <div className="ml-auto flex items-center gap-2 overflow-x-auto scrollbar-none">
+              <AppPicker />
+              <TimeRangePicker />
+            </div>
+          </header>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-1 lg:px-1.5">
-          {NAV.map(({ to, label, icon: Icon, end, key }) => (
-            <ScopedNavLink
-              key={to}
-              to={to}
-              end={end}
-              title={`${label} (g ${key})`}
-              className={({ isActive }) =>
-                cn(
-                  "group flex items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 py-2 text-sm lg:justify-center lg:px-0 lg:py-2.5",
-                  isActive ? "bg-primary/10 text-primary" : "text-muted hover:bg-surface-raised hover:text-foreground",
-                )
-              }
-            >
-              <Icon className="h-[18px] w-[18px]" aria-hidden />
-              <span className="lg:sr-only">{label}</span>
-            </ScopedNavLink>
-          ))}
-        </nav>
+          <main className="min-w-0 flex-1 overflow-y-auto">
+            <RouteErrorBoundary>
+              <Suspense fallback={<LoadingState />}>
+                <Outlet />
+              </Suspense>
+            </RouteErrorBoundary>
+          </main>
 
-        <div className="flex flex-col items-center gap-1 border-t border-border px-2 py-2 lg:px-0">
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            title="Command palette (⌘K)"
-            className="flex w-full items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 py-2 text-sm text-muted hover:bg-surface-raised hover:text-foreground lg:w-auto lg:px-2"
-          >
-            <Command className="h-[18px] w-[18px]" aria-hidden />
-            <span className="lg:sr-only">Command palette</span>
-          </button>
-          <IconButton label="Toggle theme" onClick={toggle}>
-            {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
-          </IconButton>
-          <IconButton label={`Sign out ${user?.name ?? ""}`} onClick={signOut}>
-            <LogOut className="h-4 w-4" aria-hidden />
-          </IconButton>
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-surface px-2 sm:px-3">
-          <IconButton
-            label="Open navigation"
-            onClick={() => setDrawerOpen(true)}
-            aria-expanded={drawerOpen}
-            aria-controls="app-navigation"
-            className="lg:hidden"
-          >
-            <MenuIcon className="h-5 w-5" aria-hidden />
-          </IconButton>
-          <p className="hidden min-w-0 truncate text-sm font-medium text-foreground sm:block">{section ?? "Glass"}</p>
-          <div className="ml-auto flex items-center gap-2 overflow-x-auto scrollbar-none">
-            <AppPicker />
-            <TimeRangePicker />
-          </div>
-        </header>
-
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          <RouteErrorBoundary>
-            <Suspense fallback={<LoadingState />}>
-              <Outlet />
-            </Suspense>
-          </RouteErrorBoundary>
-        </main>
-
-        <StatusLine />
-      </div>
+          <StatusLine />
+        </SidebarInset>
+      </HintProvider>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       {helpOpen ? <ShortcutHelp onClose={() => setHelpOpen(false)} /> : null}
       <Toasts />
-    </div>
+    </>
+  );
+}
+
+function GlassSidebar({ onPalette }: { onPalette: () => void }) {
+  const { user, signOut } = useAuth();
+  const { theme, toggle } = useTheme();
+  const { pathname } = useLocation();
+  const { setOpenMobile } = useSidebar();
+  // Following a link closes the phone's sheet; on a wider screen this is a no-op.
+  const closeSheet = () => setOpenMobile(false);
+  const ThemeIcon = theme === "dark" ? Sun : Moon;
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarBrand mark={<BrandMark />} name="Glass" link={<ScopedNavLink to="/" onClick={closeSheet} />} />
+      <SidebarContent className="gap-0">
+        <SidebarGroup>
+          <nav aria-label="Sections">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Command palette · ⌘K"
+                  className={ROW}
+                  onClick={() => {
+                    closeSheet();
+                    onPalette();
+                  }}
+                >
+                  <Command aria-hidden />
+                  <span>Command palette</span>
+                  <kbd className="ml-auto text-xs">⌘K</kbd>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              {ROWS.map(({ to, label, icon: Icon, end, key }) => (
+                <SidebarMenuItem key={to}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)}
+                    tooltip={`${label} · g ${key}`}
+                    className={ROW}
+                  >
+                    <ScopedNavLink to={to} end={end} onClick={closeSheet}>
+                      <Icon aria-hidden />
+                      <span>{label}</span>
+                    </ScopedNavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </nav>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarDock
+        user={{ name: user?.name ?? "", detail: user?.email, image: user?.avatar_url ?? undefined }}
+        menu={
+          <DropdownMenuItem onSelect={toggle}>
+            <ThemeIcon aria-hidden />
+            {theme === "dark" ? "Light theme" : "Dark theme"}
+          </DropdownMenuItem>
+        }
+        onSignOut={signOut}
+        settings={{ link: <ScopedNavLink to="/settings" onClick={closeSheet} />, active: pathname.startsWith("/settings") }}
+      />
+      <SidebarRail />
+    </Sidebar>
   );
 }
 
@@ -209,20 +227,18 @@ function ShortcutHelp({ onClose }: { onClose: () => void }) {
     ["?", "This list"],
   ];
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/60 backdrop-blur-sm" onMouseDown={onClose}>
-      <div role="dialog" aria-label="Keyboard shortcuts" className="w-full max-w-md rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
-        <h2 className="mb-3 text-sm font-semibold text-foreground">Keyboard</h2>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-          {rows.map(([key, what]) => (
-            <div key={key} className="contents">
-              <dt>
-                <kbd className="rounded border border-border bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-foreground">{key}</kbd>
-              </dt>
-              <dd className="text-muted">{what}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </div>
+    <Dialog label="Keyboard shortcuts" onClose={onClose} className="max-w-md p-4 shadow-2xl">
+      <h2 className="mb-3 text-sm font-semibold text-foreground">Keyboard</h2>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {rows.map(([key, what]) => (
+          <div key={key} className="contents">
+            <dt>
+              <kbd className="rounded border border-border bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-foreground">{key}</kbd>
+            </dt>
+            <dd className="text-muted">{what}</dd>
+          </div>
+        ))}
+      </dl>
+    </Dialog>
   );
 }

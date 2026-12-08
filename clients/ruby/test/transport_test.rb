@@ -41,6 +41,9 @@ class TransportTest < Minitest::Test
     assert_equal RUBY_VERSION, process["runtime"]["ruby"]
     assert_equal Glass::VERSION, process["runtime"]["agent"]
     assert_equal "glass-ruby", process["runtime"]["client"]
+    # Which copy of the gem this is: Glass compares it with the one it carries.
+    assert_match(/\A\h{16}\z/, process["runtime"]["agent_digest"])
+    assert_equal Glass.source_digest, process["runtime"]["agent_digest"]
     assert_kind_of Float, header["sent_at"]
     assert_equal({ "txn" => 0, "span" => 0, "metric" => 0, "log" => 0, "profile" => 0, "page" => 0, "marker" => 0, "llm" => 0 },
                  header["dropped"])

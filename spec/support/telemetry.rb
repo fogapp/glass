@@ -80,5 +80,6 @@ RSpec.configure do |config|
     Ingest::SeriesResolver.reset!
     Ingest::ProfileStore.reset!
     Ingest::RateLimiter.reset!
+    Ingest::Otlp::Cumulative.reset!
   end
 end

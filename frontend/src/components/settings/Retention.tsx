@@ -11,6 +11,7 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { useSettings } from "@/components/settings/Notifications";
 import type { Settings, StorageReport } from "@/types";
 import { cn } from "@/lib/cn";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 
 /**
  * Settings › Retention & storage: how long each signal is kept, the disk
@@ -74,6 +75,49 @@ function RetentionForm({ settings }: { settings: Settings }) {
   );
 }
 
+interface StorageRow {
+  key: string;
+  label: string;
+  /** The tables it is kept in, as they are named in Postgres. */
+  detail: string;
+  /** Day partitions on disk; null for what isn't kept by day. */
+  days: number | null;
+  keptFor: string;
+  bytes: number;
+}
+
+/** Each signal's tables, then the dictionaries they share, which are pruned rather than kept by day. */
+function storageRows(report: StorageReport): StorageRow[] {
+  return [
+    ...report.tables.map((table) => ({ key: table.table, label: table.label, detail: table.table, days: table.days.length, keptFor: `${table.retention_days}d`, bytes: table.bytes })),
+    { key: "dictionaries", label: "Dictionaries", detail: "series, stacks, functions", days: null, keptFor: "while used", bytes: report.dictionary_bytes },
+  ];
+}
+
+const figure = "tabular font-mono";
+
+const STORAGE_COLUMNS: Column<StorageRow>[] = [
+  {
+    key: "signal",
+    header: "signal",
+    cell: (row) => (
+      <span className="text-sm text-foreground">
+        {row.label} <span className="font-mono text-xs text-muted">{row.detail}</span>
+      </span>
+    ),
+    total: () => <span className="text-sm text-foreground">Total</span>,
+  },
+  { key: "days", header: "days", numeric: true, cell: (row) => <span className={cn(figure, "text-sm", row.days === null && "text-muted")}>{row.days ?? "—"}</span> },
+  { key: "kept", header: "kept for", numeric: true, cell: (row) => <span className={cn(figure, "text-sm", row.days === null && "text-muted")}>{row.keptFor}</span> },
+  {
+    key: "size",
+    header: "size",
+    numeric: true,
+    cell: (row) => <span className={cn(figure, "text-sm")}>{formatBytes(row.bytes)}</span>,
+    total: (rows) => <span className={cn(figure, "text-sm")}>{formatBytes(rows.reduce((sum, row) => sum + row.bytes, 0))}</span>,
+  },
+];
+
 function StorageView({ report }: { report: StorageReport }) {
   const share = report.used_bytes / Math.max(report.budget_bytes, 1);
   return (
@@ -82,36 +126,15 @@ function StorageView({ report }: { report: StorageReport }) {
       <div className="h-2 overflow-hidden rounded-full bg-surface-raised" role="meter" aria-valuenow={Math.round(share * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Budget used">
         <div className={cn("h-full rounded-full", share > 0.9 ? "bg-negative" : share > 0.7 ? "bg-warning" : "bg-primary")} style={{ width: `${Math.min(share * 100, 100)}%` }} />
       </div>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wider text-muted">
-            <th className="py-1 font-semibold">signal</th>
-            <th className="py-1 text-right font-semibold">days</th>
-            <th className="py-1 text-right font-semibold">kept for</th>
-            <th className="py-1 text-right font-semibold">size</th>
-          </tr>
-        </thead>
-        <tbody>
-          {report.tables.map((table) => (
-            <tr key={table.table} className="border-t border-border">
-              <td className="py-1.5 text-foreground">
-                {table.label} <span className="font-mono text-xs text-muted">{table.table}</span>
-              </td>
-              <td className="tabular py-1.5 text-right font-mono">{table.days.length}</td>
-              <td className="tabular py-1.5 text-right font-mono">{table.retention_days}d</td>
-              <td className="tabular py-1.5 text-right font-mono">{formatBytes(table.bytes)}</td>
-            </tr>
-          ))}
-          <tr className="border-t border-border">
-            <td className="py-1.5 text-foreground">
-              Dictionaries <span className="font-mono text-xs text-muted">series, stacks, functions</span>
-            </td>
-            <td className="tabular py-1.5 text-right font-mono text-muted">—</td>
-            <td className="tabular py-1.5 text-right font-mono text-muted">while used</td>
-            <td className="tabular py-1.5 text-right font-mono">{formatBytes(report.dictionary_bytes)}</td>
-          </tr>
-        </tbody>
-      </table>
+      <DataTable
+        caption="Telemetry on disk, by signal"
+        columns={STORAGE_COLUMNS}
+        rows={storageRows(report)}
+        rowKey={(row) => row.key}
+        density="compact"
+        inset={false}
+        totals
+      />
     </section>
   );
 }

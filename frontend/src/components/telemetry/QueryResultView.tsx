@@ -1,4 +1,6 @@
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import { Timeseries } from "@/components/charts/Timeseries";
 import { Heatmap } from "@/components/charts/Heatmap";
 import { Histogram } from "@/components/charts/Histogram";
@@ -96,32 +98,46 @@ function ResultTable({
       />
     );
   }
+  return <GroupTable data={data} fill={fill} hrefOf={(row) => groupHref(groupOf(row))} />;
+}
+
+/** A query's answer has no row identity: each row is keyed by where it stands. */
+interface IndexedRow {
+  index: number;
+  values: Record<string, unknown>;
+}
+
+const indexed = (rows: readonly Record<string, unknown>[]): IndexedRow[] => rows.map((values, index) => ({ index, values }));
+
+/** One row per group, a column per dimension and measure; every cell, and the row, opens the rows behind it. */
+function GroupTable({ data, fill, hrefOf }: { data: TableResult; fill: boolean; hrefOf: (row: Record<string, unknown>) => string }) {
+  const navigate = useNavigate();
+  const rows = useMemo(() => indexed(data.rows), [data.rows]);
+  const columns = useMemo<Column<IndexedRow>[]>(
+    () =>
+      data.columns.map((column) => ({
+        key: column.key,
+        header: column.key,
+        numeric: column.kind === "measure",
+        cellClassName: cn("font-mono", column.kind === "measure" && "tabular"),
+        cell: (row) => (
+          <ScopedLink to={hrefOf(row.values)} className="text-foreground hover:text-primary">
+            {column.kind === "measure" ? formatUnit(Number(row.values[column.key] ?? 0), column.unit) : row.values[column.key] === null ? "(none)" : String(row.values[column.key])}
+          </ScopedLink>
+        ),
+      })),
+    [data.columns, hrefOf],
+  );
   return (
-    <div className={cn("overflow-x-auto", fill && "h-full overflow-y-auto")}>
-      <table className="w-full text-[13px]">
-        <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wider text-muted">
-            {data.columns.map((column) => (
-              <th key={column.key} className={cn("px-2 py-1 font-semibold", column.kind === "measure" && "text-right")}>
-                {column.key}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data.rows.map((row, index) => (
-            <tr key={index} className="border-t border-border hover:bg-surface-raised">
-              {data.columns.map((column) => (
-                <td key={column.key} className={cn("px-2 py-1", column.kind === "measure" ? "tabular text-right font-mono" : "font-mono")}>
-                  <ScopedLink to={groupHref(groupOf(row))} className="text-foreground hover:text-primary">
-                    {column.kind === "measure" ? formatUnit(Number(row[column.key] ?? 0), column.unit) : row[column.key] === null ? "(none)" : String(row[column.key])}
-                  </ScopedLink>
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className={cn(fill && "h-full overflow-y-auto")}>
+      <DataTable
+        caption="The query's answer, one row per group"
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => String(row.index)}
+        density="compact"
+        onRowClick={(row) => void navigate(hrefOf(row.values))}
+      />
     </div>
   );
 }
@@ -145,31 +161,17 @@ function ResultList({ source, rows }: { source: QuerySource; rows: Record<string
 
 function RowTable({ rows }: { rows: Record<string, unknown>[] }) {
   const first = rows[0];
-  const columns = first ? Object.keys(first).filter((key) => key !== "attrs") : [];
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full font-mono text-xs">
-        <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wider text-muted">
-            {columns.map((column) => (
-              <th key={column} className="px-2 py-1 font-semibold">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={index} className="border-t border-border">
-              {columns.map((column) => (
-                <td key={column} className="max-w-72 truncate px-2 py-1 text-foreground">
-                  {column === "ts" ? formatDateTime(Number(row.ts)) : String(row[column] ?? "")}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+  const keys = useMemo(() => (first ? Object.keys(first).filter((key) => key !== "attrs") : []), [first]);
+  const tableRows = useMemo(() => indexed(rows), [rows]);
+  const columns = useMemo<Column<IndexedRow>[]>(
+    () =>
+      keys.map((key) => ({
+        key,
+        header: key,
+        cellClassName: "max-w-72 truncate text-foreground",
+        cell: (row) => (key === "ts" ? formatDateTime(Number(row.values.ts)) : String(row.values[key] ?? "")),
+      })),
+    [keys],
   );
+  return <DataTable caption="The query's rows" columns={columns} rows={tableRows} rowKey={(row) => String(row.index)} density="compact" tableClassName="font-mono" />;
 }

@@ -64,6 +64,12 @@ module Triage
           source: "logs", filter: filter)
       end
 
+      sig { override.params(finding: Finding).returns(T.nilable(Signature)) }
+      def signature(finding) = Signature.of(Signature::Family::Log, finding.subject.name)
+
+      sig { override.params(subject: Subject).returns(T.nilable([ String, String ])) }
+      def occurrences(subject) = [ "logs", subject_filter(subject) ]
+
       private
 
       sig { params(was: T.nilable(Float), fresh: T::Boolean).returns(String) }

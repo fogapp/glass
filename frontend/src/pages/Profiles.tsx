@@ -8,7 +8,7 @@ import { Flamegraph, functionTotals } from "@/components/charts/Flamegraph";
 import { Timeseries } from "@/components/charts/Timeseries";
 import { QueryBar } from "@/components/telemetry/QueryBar";
 import { useFilterParam, type LegacyTerms } from "@/hooks/useFilterParam";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import { Segmented } from "@/components/ui/Segmented";
 import { useUrlEnum } from "@/hooks/useSearchParamState";
 import { keys } from "@/lib/queryKeys";
@@ -18,7 +18,7 @@ import { useScope, withScope } from "@/lib/scope";
 import { absoluteRange, describeRange, previousRange } from "@/lib/timeRange";
 import { formatCount, formatMs, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import type { Column, SortState } from "@/lib/dataTable";
+import type { SortState } from "@/fog-ui/fog/table-engine";
 import { PROFILE_STATES, type Flamegraph as FlamegraphData, type ProfileState, type TimeseriesResult } from "@/types";
 
 /** What a sample's thread was doing, in words; every state the profiler records has one. */
@@ -183,7 +183,7 @@ const change = (row: FunctionTotal) => (row.baseTotal > 0 ? (row.total - row.bas
 
 /** The functions the samples landed in, by self time; picking one finds it in the flamegraph. */
 function TopFunctions({ data, onPick }: { data: FlamegraphData; onPick: (name: string) => void }) {
-  const [sort, setSort] = useState<SortState>({ key: "self", direction: "desc" });
+  const [sort, setSort] = useState<SortState | null>({ key: "self", direction: "desc" });
   const rows = useMemo(() => functionTotals(data).sort((a, b) => b.self - a.self).slice(0, 40), [data]);
   const columns = useMemo<Column<FunctionTotal>[]>(() => {
     const name = (row: FunctionTotal) => data.functions[row.fn]?.name ?? "?";
@@ -196,9 +196,9 @@ function TopFunctions({ data, onPick }: { data: FlamegraphData; onPick: (name: s
           const fn = data.functions[row.fn];
           return (
             <>
-              <button type="button" className="block w-full truncate text-left font-mono text-xs text-foreground hover:text-primary" onClick={() => onPick(name(row))} title={fn ? `${fn.file}:${fn.line}` : undefined}>
+              <span className="block truncate font-mono text-xs text-foreground" title={fn ? `${fn.file}:${fn.line}` : undefined}>
                 {name(row)}
-              </button>
+              </span>
               <span className="block truncate font-mono text-[10px] text-muted">{fn?.file}</span>
             </>
           );
@@ -207,7 +207,9 @@ function TopFunctions({ data, onPick }: { data: FlamegraphData; onPick: (name: s
       {
         key: "self",
         header: "Self",
-        className: "w-32 text-right",
+        className: "w-32",
+        numeric: true,
+        firstDirection: "desc",
         sortValue: (row) => row.self,
         cell: (row) => (
           <span className="tabular font-mono text-xs">
@@ -215,7 +217,7 @@ function TopFunctions({ data, onPick }: { data: FlamegraphData; onPick: (name: s
           </span>
         ),
       },
-      { key: "total", header: "Total", className: "w-20 text-right", sortValue: (row) => row.total, cell: (row) => <span className="tabular font-mono text-xs">{formatMs(row.total)}</span> },
+      { key: "total", header: "Total", className: "w-20", numeric: true, firstDirection: "desc", sortValue: (row) => row.total, cell: (row) => <span className="tabular font-mono text-xs">{formatMs(row.total)}</span> },
     ];
     if (!data.diff) return base;
     return [
@@ -223,7 +225,9 @@ function TopFunctions({ data, onPick }: { data: FlamegraphData; onPick: (name: s
       {
         key: "change",
         header: "Δ total",
-        className: "w-20 text-right",
+        className: "w-20",
+        numeric: true,
+        firstDirection: "desc",
         sortValue: change,
         cell: (row) => {
           const delta = change(row);
@@ -236,8 +240,8 @@ function TopFunctions({ data, onPick }: { data: FlamegraphData; onPick: (name: s
         },
       },
     ];
-  }, [data, onPick]);
-  return <DataTable caption="Top functions by self time" columns={columns} rows={rows} rowKey={(row) => String(row.fn)} sort={sort} onSortChange={setSort} fluid />;
+  }, [data]);
+  return <DataTable caption="Top functions by self time" columns={columns} rows={rows} rowKey={(row) => String(row.fn)} sort={sort} onSortChange={setSort} fixed onRowClick={(row) => onPick(data.functions[row.fn]?.name ?? "?")} />;
 }
 
 function Legend({ color, label }: { color: string; label: string }) {

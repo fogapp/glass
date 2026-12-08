@@ -40,6 +40,13 @@ production: &production
     schedule: every minute
     description: <%= FogSyncJob::DESCRIPTION.to_json %>
 
+  embed_signatures:
+    class: EmbedSignaturesJob
+    queue: default
+    # A no-op until think is connected and Settings › Triage names a model.
+    schedule: every 10 minutes
+    description: <%= EmbedSignaturesJob::DESCRIPTION.to_json %>
+
   prune_operational_data:
     class: PruneOperationalDataJob
     queue: default

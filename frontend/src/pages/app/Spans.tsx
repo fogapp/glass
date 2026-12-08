@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import { EmptyState, QueryState } from "@/components/ui/PageState";
-import type { Column, SortState } from "@/lib/dataTable";
+import type { SortState } from "@/fog-ui/fog/table-engine";
 import { useGlassQuery } from "@/lib/glassQuery";
 import { useScope } from "@/lib/scope";
 import { useScopedNavigate } from "@/lib/scopeHref";
@@ -24,7 +24,7 @@ export function SpansTab({ app, kind }: { app: App; kind: "sql" | "http" }) {
   const explore = useExploreHref();
   const scope = useScope();
   const navigate = useScopedNavigate();
-  const [sort, setSort] = useState<SortState>({ key: "total", direction: "desc" });
+  const [sort, setSort] = useState<SortState | null>({ key: "total", direction: "desc" });
   const query = useGlassQuery<TableResult>(
     {
       source: "spans",
@@ -66,7 +66,7 @@ export function SpansTab({ app, kind }: { app: App; kind: "sql" | "http" }) {
     >
       {() => (
         <div className="space-y-2">
-          <p className="text-xs text-muted">From kept traces only — a sample, ranked by total time. Click a row to see the traces it appears in.</p>
+          <p className="text-xs text-muted">From kept traces only — a sample, ranked by total time. Click a row for its spans.</p>
           <DataTable
             caption={kind === "sql" ? "SQL statements by time consumed" : "Outbound calls by time consumed"}
             columns={columns}
@@ -74,16 +74,8 @@ export function SpansTab({ app, kind }: { app: App; kind: "sql" | "http" }) {
             rowKey={(row) => row.key}
             sort={sort}
             onSortChange={setSort}
-            fluid
-            detail={(row) => (
-              <button
-                type="button"
-                className="text-xs text-primary hover:underline"
-                onClick={() => navigate(explore({ source: "spans", shape: "list", filter: `app:${app.slug} kind:${kind} ${term(kind === "sql" ? "resource" : "name", row.key)}` }))}
-              >
-                Show these spans
-              </button>
-            )}
+            fixed
+            onRowClick={(row) => navigate(explore({ source: "spans", shape: "list", filter: `app:${app.slug} kind:${kind} ${term(kind === "sql" ? "resource" : "name", row.key)}` }))}
           />
         </div>
       )}

@@ -259,11 +259,11 @@ export function Flamegraph({
       />
       <div className="absolute bottom-2 right-2.5 flex items-center rounded-[var(--radius-control)] border border-border bg-surface/95 shadow-lg">
         {fit < 1 ? (
-          <IconButton label="Fit the whole tree" title="Fit the whole tree" size="sm" disabled={view.scale <= fit} onClick={() => setStored({ scale: fit, x: 0, y: 0 })}>
+          <IconButton label="Fit the whole tree" size="sm" disabled={view.scale <= fit} onClick={() => setStored({ scale: fit, x: 0, y: 0 })}>
             <Minimize2 className="h-3.5 w-3.5" aria-hidden />
           </IconButton>
         ) : null}
-        <IconButton label="Zoom the flamegraph out" title="Zoom out (−)" size="sm" disabled={view.scale <= fit} onClick={zoomOut}>
+        <IconButton label="Zoom the flamegraph out" tooltip="Zoom out (−)" size="sm" disabled={view.scale <= fit} onClick={zoomOut}>
           <Minus className="h-3.5 w-3.5" aria-hidden />
         </IconButton>
         <button
@@ -275,7 +275,7 @@ export function Flamegraph({
         >
           {view.scale < 10 ? `${Math.round(view.scale * 100)}%` : `${Math.round(view.scale)}×`}
         </button>
-        <IconButton label="Zoom the flamegraph in" title="Zoom in (+)" size="sm" disabled={view.scale >= MAX_SCALE} onClick={zoomIn}>
+        <IconButton label="Zoom the flamegraph in" tooltip="Zoom in (+)" size="sm" disabled={view.scale >= MAX_SCALE} onClick={zoomIn}>
           <Plus className="h-3.5 w-3.5" aria-hidden />
         </IconButton>
       </div>

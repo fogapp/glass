@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Navigate } from "react-router-dom";
 import { api, apiErrorMessage } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
-import { safeReturnPath } from "@/lib/returnPath";
+import { safeReturnPath } from "@/fog-ui/fog/return-to";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody } from "@/components/ui/Card";
 import { FormError } from "@/components/ui/Form";

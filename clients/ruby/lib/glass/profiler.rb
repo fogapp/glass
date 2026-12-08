@@ -18,6 +18,14 @@ module Glass
   # pthread does not exist in the child while its hooks and mutexes do. The
   # parent stops the window in Glass's Process._fork hook and the child
   # starts clean (see Glass::ForkHook).
+  #
+  # Exit safety: no collector may be running when the process exits either.
+  # Its sampler pthread outlives Ruby's teardown and calls into a C++ object
+  # being destroyed under it ("pure virtual method called", SIGABRT): on
+  # Linux a short-lived process — a release task, a runner — that exits
+  # inside a window dies that way every time. Glass's at_exit closes the
+  # profiler (#close) after the final flush, and a closed one opens no more
+  # windows.
   class Profiler
     MAX_STACKS = 5_000
     MAX_HANDLED = 50
@@ -34,6 +42,7 @@ module Glass
       @pending = nil # a profile_now request waiting to run
       @handled = []  # profile_now ids already served
       @unavailable = false
+      @closed = false
     end
 
     # Called from the agent loop: closes a window that is due, starts the
@@ -106,6 +115,19 @@ module Glass
       nil
     end
 
+    # At exit: stop the window for good. The agent thread may still tick
+    # after this; a closed profiler opens nothing.
+    def close
+      @lock.synchronize do
+        @closed = true
+        stop_collector(@window.collector) if @window
+        @window = nil
+        @pending = nil
+      end
+    rescue StandardError
+      nil
+    end
+
     def running?
       !@window.nil?
     end
@@ -130,6 +152,7 @@ module Glass
     end
 
     def open_window(now)
+      return if @closed
       return unless available?
       return if foreign_profile?
       if @pending

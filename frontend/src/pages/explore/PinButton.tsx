@@ -1,8 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { Menu } from "@/components/ui/Menu";
 import { toast } from "@/components/ui/Toast";
 import { ScopedLink } from "@/components/scope/ScopedLink";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/fog-ui/ui/dropdown-menu";
 import { useDashboards } from "@/hooks/useDashboards";
 import { keys } from "@/lib/queryKeys";
 import type { ExploreState } from "@/lib/explore";
@@ -10,7 +16,8 @@ import type { Dashboard } from "@/types";
 
 /**
  * Pin the current query to a dashboard as a widget — with the limit it was
- * asked with, so the dashboard draws the series that were pinned.
+ * asked with, so the dashboard draws the series that were pinned. A menu of
+ * the dashboards; choosing one pins and says so in a toast.
  */
 export function PinButton({ state, limit }: { state: ExploreState; limit: number }) {
   const dashboards = useDashboards();
@@ -26,27 +33,28 @@ export function PinButton({ state, limit }: { state: ExploreState; limit: number
       toast.info(`Pinned to ${dashboard.name}`);
     },
   });
+  const list = dashboards.data ?? [];
   return (
-    <Menu label="Pin to dashboard" size="compact">
-      {(close) => (
-        <ul className="-mx-3 -mb-3">
-          {(dashboards.data ?? []).length === 0 ? (
-            <li className="px-3 pb-2 text-xs text-muted">
-              No dashboards yet —{" "}
-              <ScopedLink to="/dashboards" className="text-primary underline">
-                create one
-              </ScopedLink>
-            </li>
-          ) : null}
-          {(dashboards.data ?? []).map((dashboard) => (
-            <li key={dashboard.id}>
-              <button type="button" onClick={() => pin.mutate(dashboard, { onSuccess: close })} className="w-full px-3 py-1.5 text-left text-sm text-foreground hover:bg-surface">
-                {dashboard.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Menu>
+    <DropdownMenu>
+      <DropdownMenuTrigger className="rounded-[var(--radius-control)] border border-border bg-surface-raised px-2 py-1 text-xs font-medium text-muted transition-colors hover:text-foreground data-[state=open]:text-foreground">
+        Pin to dashboard
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-2rem)]">
+        {list.length === 0 ? (
+          <>
+            <DropdownMenuLabel className="text-xs font-normal text-muted">No dashboards yet</DropdownMenuLabel>
+            <DropdownMenuItem asChild>
+              <ScopedLink to="/dashboards">Create one</ScopedLink>
+            </DropdownMenuItem>
+          </>
+        ) : (
+          list.map((dashboard) => (
+            <DropdownMenuItem key={dashboard.id} disabled={pin.isPending} onSelect={() => pin.mutate(dashboard)}>
+              {dashboard.name}
+            </DropdownMenuItem>
+          ))
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

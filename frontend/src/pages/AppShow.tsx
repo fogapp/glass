@@ -4,7 +4,7 @@ import { PageBody } from "@/components/layout/PageBody";
 import { PAGE_X } from "@/components/layout/pageLayout";
 import { AppDot } from "@/components/scope/AppDot";
 import { useApps } from "@/hooks/useApps";
-import { Tabs, type TabDescriptor } from "@/components/ui/Tabs";
+import { TabNav, type TabDescriptor } from "@/components/ui/Tabs";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/PageState";
 import { useScopedNavigate } from "@/lib/scopeHref";
@@ -15,6 +15,7 @@ import { cn } from "@/lib/cn";
 import type { App } from "@/types";
 import { HarnessOverview, InteractionsTab, ModelsTab, SessionSheet, ToolsTab } from "@/pages/app/Harness";
 import { OverviewTab } from "@/pages/app/Overview";
+import { QuietNotice } from "@/pages/app/Quiet";
 import { TransactionsTab } from "@/pages/app/Transactions";
 import { SpansTab } from "@/pages/app/Spans";
 import { RuntimeTab } from "@/pages/app/Runtime";
@@ -115,10 +116,11 @@ export function AppShow() {
           </ScopedLink>
         </div>
         <div className="w-full">
-          <Tabs tabs={tabs} active={active} onChange={(next) => navigate(next === tabs[0].key ? `/apps/${app.slug}` : `/apps/${app.slug}/${next}`)} label="App sections" />
+          <TabNav tabs={tabs.map((entry) => ({ ...entry, to: entry.key === tabs[0].key ? `/apps/${app.slug}` : `/apps/${app.slug}/${entry.key}` }))} active={active} label="App sections" />
         </div>
       </header>
       <PageBody className="py-4">
+        {bare ? null : <QuietNotice app={app} />}
         {active === "overview" ? isHarness(app) ? <HarnessOverview app={app} /> : <OverviewTab app={app} /> : null}
         {active === "interactions" ? <InteractionsTab app={app} /> : null}
         {active === "models" ? <ModelsTab app={app} /> : null}

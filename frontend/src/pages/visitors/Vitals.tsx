@@ -1,15 +1,15 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Panel, QueryBody } from "@/components/charts/Panel";
 import { BatchTimeseries } from "@/components/charts/BatchTimeseries";
 import { useGlassBatch } from "@/lib/glassQuery";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import { Failures } from "@/components/ui/Failures";
 import { useScope, withScope } from "@/lib/scope";
 import { formatCount, formatMs, num } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { term, useExploreHref } from "@/lib/explore";
-import type { Column, SortState } from "@/lib/dataTable";
+import type { SortState } from "@/fog-ui/fog/table-engine";
 import type { CellValue, TableResult } from "@/types";
 
 interface VitalsRow {
@@ -59,7 +59,9 @@ export function VitalsTab() {
 /** Each route's vitals at p75; a route opens its vital events in the Explorer. */
 function VitalsTable({ rows }: { rows: TableResult["rows"] }) {
   const explore = useExploreHref();
-  const [sort, setSort] = useState<SortState>({ key: "pages", direction: "desc" });
+  const navigate = useNavigate();
+  const eventsHref = useCallback((row: VitalsRow) => explore({ source: "page_events", shape: "list", filter: `kind:vital ${term("route", row.route)}` }), [explore]);
+  const [sort, setSort] = useState<SortState | null>({ key: "pages", direction: "desc" });
   const vitals = useMemo<VitalsRow[]>(
     () =>
       rows.map((row) => ({
@@ -79,18 +81,18 @@ function VitalsTable({ rows }: { rows: TableResult["rows"] }) {
         header: "Route",
         sortValue: (row) => (row.route === null ? null : String(row.route)),
         cell: (row) => (
-          <Link to={explore({ source: "page_events", shape: "list", filter: `kind:vital ${term("route", row.route)}` })} className="block truncate font-mono text-[13px] text-foreground hover:text-primary">
+          <Link to={eventsHref(row)} className="block truncate font-mono text-[13px] text-foreground hover:text-primary">
             {String(row.route ?? "(none)")}
           </Link>
         ),
       },
-      { key: "lcp", header: "LCP", className: "w-20 text-right", sortValue: (row) => row.lcp, cell: (row) => <span className={cn("tabular font-mono", grade(row.lcp, 2500, 4000))}>{formatMs(row.lcp)}</span> },
-      { key: "inp", header: "INP", className: "w-20 text-right", sortValue: (row) => row.inp, cell: (row) => <span className={cn("tabular font-mono", grade(row.inp, 200, 500))}>{formatMs(row.inp)}</span> },
-      { key: "cls", header: "CLS", className: "w-20 text-right", tier: "tablet", sortValue: (row) => row.cls, cell: (row) => <span className={cn("tabular font-mono", grade(row.cls, 0.1, 0.25))}>{row.cls.toFixed(3)}</span> },
-      { key: "ttfb", header: "TTFB", className: "w-20 text-right", tier: "tablet", sortValue: (row) => row.ttfb, cell: (row) => <span className="tabular font-mono">{formatMs(row.ttfb)}</span> },
-      { key: "pages", header: "Pages", className: "w-20 text-right", sortValue: (row) => row.pages, cell: (row) => <span className="tabular font-mono text-muted">{formatCount(row.pages)}</span> },
+      { key: "lcp", header: "LCP", className: "w-20", numeric: true, firstDirection: "desc", sortValue: (row) => row.lcp, cell: (row) => <span className={cn("tabular font-mono", grade(row.lcp, 2500, 4000))}>{formatMs(row.lcp)}</span> },
+      { key: "inp", header: "INP", className: "w-20", numeric: true, firstDirection: "desc", sortValue: (row) => row.inp, cell: (row) => <span className={cn("tabular font-mono", grade(row.inp, 200, 500))}>{formatMs(row.inp)}</span> },
+      { key: "cls", header: "CLS", className: "w-20", numeric: true, firstDirection: "desc", hideBelow: "2xl", sortValue: (row) => row.cls, cell: (row) => <span className={cn("tabular font-mono", grade(row.cls, 0.1, 0.25))}>{row.cls.toFixed(3)}</span> },
+      { key: "ttfb", header: "TTFB", className: "w-20", numeric: true, firstDirection: "desc", hideBelow: "2xl", sortValue: (row) => row.ttfb, cell: (row) => <span className="tabular font-mono">{formatMs(row.ttfb)}</span> },
+      { key: "pages", header: "Pages", className: "w-20", numeric: true, firstDirection: "desc", sortValue: (row) => row.pages, cell: (row) => <span className="tabular font-mono text-muted">{formatCount(row.pages)}</span> },
     ],
-    [explore],
+    [eventsHref],
   );
-  return <DataTable caption="Web vitals by route, p75" columns={columns} rows={vitals} rowKey={(row) => String(row.route)} sort={sort} onSortChange={setSort} fluid />;
+  return <DataTable caption="Web vitals by route, p75" columns={columns} rows={vitals} rowKey={(row) => String(row.route)} sort={sort} onSortChange={setSort} fixed onRowClick={(row) => void navigate(eventsHref(row))} />;
 }

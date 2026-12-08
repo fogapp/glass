@@ -32,6 +32,15 @@ schema file (`schema_dump: false`): its migrations are raw SQL in
 collide with Active Record (`hash`, `transaction`) are spelled around
 (`digest`, `txn`).
 
+Senders that speak a standard instead — InfluxDB line protocol
+(`IngestInfluxController`, `Ingest::Influx`) and OTLP/HTTP metrics
+(`IngestOtlpController`, `Ingest::Otlp`) — are translated, never stored
+their own way: their points are folded by `Ingest::Window` into the
+`metric` records an agent would have sent, and `Ingest::Receiver.metrics`
+writes them as a batch per sending process. Same keys (`IngestGate`), same
+builders, same writer. `docs/ingest-standards.md` is what becomes what;
+`spec/fixtures/ingest/otlp/` is made by the official protos.
+
 ## A unit of work is a spine with facets
 
 A row of `transactions` is a request, a job, an agent's run — and whatever
@@ -87,6 +96,54 @@ stays out for good — and `Triage.report` applies it for the console and
 the MCP tool alike. A new kind of problem is a detector and a
 `Triage::Kind`, not a new endpoint.
 
+Findings are also read across apps. A detector says what a finding is
+about with its app taken out (`Detector#signature` → `Triage::Signature`:
+a log message with its ids and numbers shaped away, the error a unit of
+work fails with, the model a call fails against, the line a failed deploy
+died on); one whose subject is an app's own code has none. `shared`
+(`Detectors::Shared`) reads the other detectors' findings, never the
+telemetry: the same signature in two apps is one finding, and so is one
+that ended elsewhere — said in the window before and not since, deployed
+past — or that Devop resolved or fixed in another app
+(`Devop::Remedies`, keyed `sig:<32 hex>`, which Glass also sends with
+every hand-over and Triage row). Its detail says whether the apps began
+together or one after another and what runs under all of them. Signatures
+said in other words are placed together by think's embedding model
+(`Triage::Kinship`, `triage_signatures`), learned only by
+`EmbedSignaturesJob` — nothing a person reads waits on think, and without
+it matching is word for word. The model is chosen in Settings › Triage.
+`client` is an app running an older copy of a vendored agent: each copy
+reports a digest of its own source (`runtime.agent_digest`), compared with
+`ClientSource`'s digest of the copy Glass carries.
+
+An app that goes quiet is the `reporting` detector's, and "silent" is never
+the whole answer: a `Triage::Silence` is read off the processes' own
+heartbeats (no table of outages), and the finding says how the app ended
+(its last log lines), whether fog saw the container down or only the agent
+lost its way here, how full its memory was, and what else happened in the
+fleet just then. One still going is `stopped`; one that ended within the
+range is `outage`, so the explanation outlives the app coming back. An
+app's page asks for that kind alone (`/api/v1/triage?kind=reporting`) and
+says it at the top (`pages/app/Quiet`).
+
+## The AI page
+
+`/ai` (`pages/Ai.tsx`, `g i`) is how the models are doing, fleet-wide: one
+row a model, how fast it writes and reads (`tokens_per_s`, `prompt_per_s`),
+how long its first token takes (streamed calls only — an answer sent whole
+has none), where a call's time goes by the server's own account
+(`lib/modelCalls.ts` declares the phases and their slots, as `lib/runs.ts`
+does a run's), who asks and what for, what fails — and the machine
+underneath, from the gateway's gauges (`MACHINE_CHARTS`). It is the read
+path and nothing else: `model_calls` through `/api/v1/query`. A call one
+app makes of another is told twice, by the asker (why, how long it waited)
+and by the answerer (which model, where the time went); a `provider` that
+is an app's slug is the asker's telling, and the models are counted from
+the answerer's alone. A model keeps one colour down the page, from the
+page's own ranking. A gateway says who asked as `@caller` and what a call
+cost the machine as a metric (`think.energy`), not as new fields. The demo
+has a gateway to build it against (`lib/demo/gateway.rb`).
+
 ## The Node client
 
 `clients/node` is the same agent for a long-lived Node process, and the
@@ -126,6 +183,34 @@ that says what to fix. Every tool only reads today; one that changes
 something declares `read_only? = false` and the toolbox keeps it from
 read-scoped tokens and guests. The tool names are generated into the
 console (`MCP_TOOLS`), and Settings › API tokens must describe each.
+
+## Handing an error to Devop
+
+A log line opens beside the list (`pages/logLine/LogSheet`, `?line=app@ts~mark`)
+with what Glass has around it, each part a query like any other. An error
+or fatal line can be handed to Devop from there (`Devop::Handover`,
+`/api/v1/devop/submission`): the server finds the line again through the
+read path — so what a person may send is what they may read — and
+`Devop::LogReport` says what is sent: the line, the request or job that
+wrote it, the lines around it, how often it has been said. Glass keeps
+nothing about it: the key is the message's (`log:<app>:<digest>`, the same
+message again is the same issue) and Devop holds the rest, read back
+through `DevopSerializer` as text. The address and the token
+(`DEVOP_URL`, `DEVOP_TOKEN`) are what connecting Devop's `issues` offer on
+Glass's Integrations tab in fog injects — submit-only, the one credential
+that is not entered in Settings, because fog mints it. A new thing to hand
+over is a report beside `LogReport`, not a second client; the console's
+half is `components/devop/DevopPanel`.
+
+A Triage finding is the second (`Devop::TriageReport`,
+`/api/v1/triage/:id/devop`, the panel in a finding's detail). Devop reads
+Triage itself and keeps an issue per finding, so the key is one both sides
+work out — `triage:<first 32 hex of SHA-256 of the finding id>`, pinned by
+spec in both — and Devop answers it `watched` with the issue it already
+keeps: the panel shows that issue and its link, and offers the finding
+only when Devop has none open (not read yet, dismissed here — Devop never
+reads those — or resolved there). What is sent is the brief and the facts,
+worked up over the range the person is looking at.
 
 ## Sorbet, enums, controllers, serializers
 

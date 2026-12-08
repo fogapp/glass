@@ -63,6 +63,17 @@ module Triage
           source: "model_calls", filter: filter)
       end
 
+      # The model and who serves it: calls from two apps failing against the
+      # same model are one problem with the model, or with what serves it.
+      sig { override.params(finding: Finding).returns(T.nilable(Signature)) }
+      def signature(finding)
+        subject = finding.subject
+        Signature.of(Signature::Family::Model, [ subject.work, subject.name ].compact.join(" "))
+      end
+
+      sig { override.params(subject: Subject).returns(T.nilable([ String, String ])) }
+      def occurrences(subject) = [ "model_calls", "#{subject_filter(subject)} status:error" ]
+
       private
 
       sig { override.params(subject: Subject).returns(String) }

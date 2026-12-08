@@ -1,4 +1,4 @@
-import { Activity, BellRing, Boxes, Compass, Flame, LayoutDashboard, LayoutGrid, ListTree, ScrollText, Settings, Stethoscope, Users, Waypoints } from "lucide-react";
+import { Activity, BellRing, Boxes, BrainCircuit, Compass, Flame, LayoutDashboard, LayoutGrid, ListTree, ScrollText, Settings, Stethoscope, Users, Waypoints } from "lucide-react";
 
 /** The rail, top to bottom. `key` is the `g` + key shortcut. */
 export const NAV = [
@@ -8,6 +8,7 @@ export const NAV = [
   { to: "/explore", label: "Explore", icon: Compass, end: false, key: "e" },
   { to: "/traces", label: "Traces", icon: Waypoints, end: false, key: "t" },
   { to: "/profiles", label: "Profiles", icon: Flame, end: false, key: "p" },
+  { to: "/ai", label: "AI", icon: BrainCircuit, end: false, key: "i" },
   { to: "/logs", label: "Logs", icon: ScrollText, end: false, key: "l" },
   { to: "/visitors", label: "Visitors", icon: Users, end: false, key: "u" },
   { to: "/dashboards", label: "Dashboards", icon: LayoutGrid, end: false, key: "d" },

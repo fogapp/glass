@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -22,6 +22,7 @@ import { formatCount } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import type { Incident, Monitor, MonitorKind, MonitorState } from "@/types";
 import { computeSuggestions } from "@/lib/workFields";
+import { Autocomplete } from "@/fog-ui/fog/combobox";
 
 const STATE_TONES: Record<MonitorState, BadgeTone> = { ok: "success", alert: "danger", no_data: "neutral" };
 const STATE_LABELS: Record<MonitorState, string> = { ok: "OK", alert: "Alerting", no_data: "No data" };
@@ -206,6 +207,7 @@ function draftFromParams(params: URLSearchParams): Draft {
 
 function MonitorSheet({ monitor, initial, onClose }: { monitor: Monitor | undefined; initial: Draft; onClose: () => void }) {
   const [draft, setDraft] = useState<Draft>(initial);
+  const computeId = useId();
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const catalog = useCatalog();
   const save = useFormMutation({
@@ -226,6 +228,12 @@ function MonitorSheet({ monitor, initial, onClose }: { monitor: Monitor | undefi
   const detail = useQuery({ queryKey: keys.monitors.detail(monitor?.id ?? ""), queryFn: () => api.get<Monitor>(`/monitors/${monitor!.id}`), enabled: Boolean(monitor) });
   const history = detail.data?.incidents ?? [];
   const functions = draft.source === "metrics" ? (catalog.data?.functions.metrics ?? []) : (catalog.data?.functions.events ?? []);
+  // Every compute worth suggesting, narrowed by what's in the field (it holds
+  // free text: a ratio, or anything the suggestions don't spell out).
+  const needle = draft.compute.trim().toLowerCase();
+  const computes = computeSuggestions(functions, draft.source, catalog.data?.sources.find((source) => source.name === draft.source)?.fields ?? [])
+    .filter((option) => option.toLowerCase().includes(needle))
+    .map((option) => ({ value: option, label: option }));
 
   return (
     <Sheet open onClose={onClose} title={monitor ? monitor.name : "New monitor"} description={monitor ? `${STATE_LABELS[monitor.state]} · ${monitor.condition}` : undefined} size="lg">
@@ -267,15 +275,24 @@ function MonitorSheet({ monitor, initial, onClose }: { monitor: Monitor | undefi
         </div>
         {draft.kind === "threshold" ? (
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-sm">
-              <span className="mb-1 block text-foreground">Compute</span>
-              <input list="monitor-computes" value={draft.compute} onChange={(event) => set("compute", event.target.value)} className="h-9 w-full rounded-[var(--radius-control)] border border-border bg-input px-2 font-mono text-sm text-foreground" aria-label="Compute" />
-              <datalist id="monitor-computes">
-                {computeSuggestions(functions, draft.source, catalog.data?.sources.find((source) => source.name === draft.source)?.fields ?? []).map((option) => (
-                  <option key={option} value={option} />
-                ))}
-              </datalist>
-            </label>
+            <div className="block text-sm">
+              <label htmlFor={computeId} className="mb-1 block text-foreground">
+                Compute
+              </label>
+              <Autocomplete
+                id={computeId}
+                aria-label="Compute"
+                freeText
+                text={draft.compute}
+                onQueryChange={(text) => set("compute", text)}
+                value={null}
+                onChange={(_, option) => option && set("compute", option.label)}
+                options={computes}
+                limit={50}
+                className="h-9 rounded-[var(--radius-control)] border-border bg-input px-2 font-mono text-sm text-foreground"
+                contentClassName="font-mono"
+              />
+            </div>
             <Select label="Is" value={draft.comparison} onChange={(event) => set("comparison", event.target.value as "gt" | "lt")}>
               <option value="gt">above</option>
               <option value="lt">below</option>

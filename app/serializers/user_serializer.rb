@@ -13,6 +13,8 @@ module UserSerializer
       id: user.id,
       email: user.email,
       name: user.name,
+      # fog's address for their picture, or nil: initials then.
+      avatar_url: user.avatar_url,
       role: user.role,
       household_id: user.household_id
     }

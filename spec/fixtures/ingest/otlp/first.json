@@ -1,0 +1,274 @@
+{
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          },
+          {
+            "key": "service.version",
+            "value": {
+              "stringValue": "1.2.3"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "box1"
+            }
+          },
+          {
+            "key": "process.pid",
+            "value": {
+              "intValue": "4242"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "6f1c0b8e-0000-4000-8000-000000000001"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "go"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.30.0"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "fixture",
+            "version": "1"
+          },
+          "metrics": [
+            {
+              "name": "system.memory.usage",
+              "unit": "By",
+              "gauge": {
+                "dataPoints": [
+                  {
+                    "attributes": [
+                      {
+                        "key": "state",
+                        "value": {
+                          "stringValue": "used"
+                        }
+                      }
+                    ],
+                    "timeUnixNano": "1790000001000000000",
+                    "asInt": "1000"
+                  },
+                  {
+                    "attributes": [
+                      {
+                        "key": "state",
+                        "value": {
+                          "stringValue": "free"
+                        }
+                      }
+                    ],
+                    "timeUnixNano": "1790000001000000000",
+                    "asDouble": 500.5
+                  },
+                  {
+                    "attributes": [
+                      {
+                        "key": "state",
+                        "value": {
+                          "stringValue": "gone"
+                        }
+                      }
+                    ],
+                    "timeUnixNano": "1790000001000000000",
+                    "flags": 1
+                  }
+                ]
+              }
+            },
+            {
+              "name": "http.server.requests",
+              "unit": "{request}",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "attributes": [
+                      {
+                        "key": "http.route",
+                        "value": {
+                          "stringValue": "/a"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1789999400000000000",
+                    "timeUnixNano": "1790000001000000000",
+                    "asInt": "100"
+                  }
+                ],
+                "aggregationTemporality": 2,
+                "isMonotonic": true
+              }
+            },
+            {
+              "name": "queue.depth",
+              "unit": "1",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "1789999400000000000",
+                    "timeUnixNano": "1790000001000000000",
+                    "asInt": "7"
+                  }
+                ],
+                "aggregationTemporality": 2
+              }
+            },
+            {
+              "name": "jobs.done",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "timeUnixNano": "1790000001000000000",
+                    "asInt": "3"
+                  }
+                ],
+                "aggregationTemporality": 1,
+                "isMonotonic": true
+              }
+            },
+            {
+              "name": "http.server.duration",
+              "unit": "ms",
+              "histogram": {
+                "dataPoints": [
+                  {
+                    "timeUnixNano": "1790000001000000000",
+                    "count": "4",
+                    "sum": 250,
+                    "bucketCounts": [
+                      "1",
+                      "2",
+                      "1",
+                      "0"
+                    ],
+                    "explicitBounds": [
+                      10,
+                      100,
+                      1000
+                    ],
+                    "min": 5,
+                    "max": 300
+                  }
+                ],
+                "aggregationTemporality": 1
+              }
+            },
+            {
+              "name": "db.duration",
+              "unit": "ms",
+              "exponentialHistogram": {
+                "dataPoints": [
+                  {
+                    "timeUnixNano": "1790000001000000000",
+                    "count": "4",
+                    "sum": 30,
+                    "scale": 2,
+                    "zeroCount": "1",
+                    "positive": {
+                      "offset": 3,
+                      "bucketCounts": [
+                        "1",
+                        "0",
+                        "2"
+                      ]
+                    }
+                  }
+                ],
+                "aggregationTemporality": 1
+              }
+            },
+            {
+              "name": "gc.pause",
+              "unit": "ms",
+              "summary": {
+                "dataPoints": [
+                  {
+                    "timeUnixNano": "1790000001000000000",
+                    "count": "10",
+                    "sum": 20,
+                    "quantileValues": [
+                      {
+                        "quantile": 0.5,
+                        "value": 1.5
+                      },
+                      {
+                        "quantile": 0.99,
+                        "value": 9
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "broken.gauge",
+              "gauge": {
+                "dataPoints": [
+                  {
+                    "timeUnixNano": "1790000001000000000"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "rpc.duration",
+              "unit": "ms",
+              "histogram": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "1789999400000000000",
+                    "timeUnixNano": "1790000001000000000",
+                    "count": "2",
+                    "sum": 60,
+                    "bucketCounts": [
+                      "1",
+                      "1",
+                      "0",
+                      "0"
+                    ],
+                    "explicitBounds": [
+                      10,
+                      100,
+                      1000
+                    ],
+                    "min": 1,
+                    "max": 5000
+                  }
+                ],
+                "aggregationTemporality": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

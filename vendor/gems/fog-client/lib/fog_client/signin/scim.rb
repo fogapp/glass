@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # FogClient::Signin::SCIM — the app's side of fog's provisioning
-# (fog's docs/signin-contract.md): the subset of SCIM 2.0 (RFC 7643/7644)
+# (fog:docs/signin-contract.md): the subset of SCIM 2.0 (RFC 7643/7644)
 # fog speaks, so a person can exist in an app — be @-mentioned, be shared
 # with — before they first sign in, and be switched off everywhere when
 # fog suspends them. Still plain SCIM: Authentik or any provisioning client
@@ -42,7 +42,8 @@ module FogClient
 
       # User is what fog says about a person: externalId is the person
       # address, the stable key; userName and displayName may change.
-      User = Struct.new(:external_id, :user_name, :display_name, :active, :email, :role, keyword_init: true)
+      # photo is the person's profile picture (Signin.picture), or nil.
+      User = Struct.new(:external_id, :user_name, :display_name, :active, :email, :role, :photo, keyword_init: true)
 
       def self.parse_user(body)
         raise BadRequest, "body must be a SCIM User" unless body.is_a?(Hash) && Array(body["schemas"]).include?(USER_SCHEMA)
@@ -54,10 +55,12 @@ module FogClient
 
         email = Array(body["emails"]).find { |e| e.is_a?(Hash) && e["primary"] } || Array(body["emails"]).first
         role = Array(body["roles"]).find { |r| r.is_a?(Hash) && r["primary"] } || Array(body["roles"]).first
+        photo = Array(body["photos"]).find { |p| p.is_a?(Hash) && p["primary"] } || Array(body["photos"]).first
         display = body["displayName"].to_s
         User.new(external_id: ext, user_name: name, display_name: display.empty? ? name : display,
                  active: body.fetch("active", true) == true, email: email.is_a?(Hash) ? email["value"].to_s : nil,
-                 role: role.is_a?(Hash) ? role["value"].to_s : nil)
+                 role: role.is_a?(Hash) ? role["value"].to_s : nil,
+                 photo: photo.is_a?(Hash) ? FogClient::Signin.picture(photo["value"]) : nil)
       end
 
       # parse_filter accepts the one filter fog sends: externalId eq "…".

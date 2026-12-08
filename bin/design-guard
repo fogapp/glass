@@ -15,7 +15,7 @@ PALETTE='(bg|text|border|ring|fill|stroke|from|via|to)-(slate|gray|zinc|neutral|
 # optional `/NN` opacity suffix is caught by the word boundary.
 MONO='\b(bg|text|border|ring|fill|stroke|from|via|to|outline|divide|shadow|decoration|accent|caret|placeholder)-(white|black)\b'
 
-hits=$(grep -rEn "$PALETTE|$MONO" frontend/src --include='*.ts' --include='*.tsx' || true)
+hits=$(grep -rEn "$PALETTE|$MONO" frontend/src --exclude-dir=fog-ui --include='*.ts' --include='*.tsx' || true)
 
 if [ -n "$hits" ]; then
   echo "Raw palette colors found — use semantic tokens from src/index.css:"
@@ -24,3 +24,7 @@ if [ -n "$hits" ]; then
 fi
 
 echo "design-guard: no raw palette colors."
+
+# fog-ui components are copies; they change upstream in fog-ui, never here.
+# (The scan above skips them: they are shadcn as upstream ships it, linted in fog-ui.)
+bin/fog-ui-check || exit 1

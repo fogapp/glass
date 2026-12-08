@@ -8,14 +8,17 @@ module Api
     # act on, and a person's answer to one — dismissed until it gets worse,
     # or ignored for good.
     class TriageController < BaseController
-      # GET /api/v1/triage?from&to&app
+      # GET /api/v1/triage?from&to&app&kind
       sig { void }
       def index
         app = params[:app].presence&.to_s&.downcase
         return render_errors("“app” is an app's slug") unless app.nil? || app.match?(App::SLUG_FORMAT)
 
+        kind = Triage::Kind.try_deserialize(params[:kind].to_s)
+        return render_errors("“kind” is one of #{Triage::Kind.values.map(&:serialize).join(', ')}") if params[:kind].present? && kind.nil?
+
         window = window_param
-        report = Triage.report(current_household!, window: window, app: app)
+        report = Triage.report(current_household!, window: window, app: app, kind: kind)
         render json: TriageSerializer.report_json(report, window)
       end
 

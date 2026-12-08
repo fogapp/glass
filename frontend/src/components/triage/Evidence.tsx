@@ -11,6 +11,7 @@ import { absoluteRange } from "@/lib/timeRange";
 import { cn } from "@/lib/cn";
 import { levelTone } from "@/lib/logLevels";
 import { Meter } from "@/components/ui/Meter";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import type { App, TimeseriesResult, TriageColumn, TriageEvidence } from "@/types";
 
 /**
@@ -24,7 +25,7 @@ export function EvidenceBlock({ evidence, app, apps }: { evidence: TriageEvidenc
       case "chart":
         return evidence.query ? <EvidenceChart evidence={evidence} app={app} apps={apps} /> : null;
       case "table":
-        return <EvidenceTable columns={evidence.columns} rows={evidence.rows} />;
+        return <EvidenceTable caption={evidence.title} columns={evidence.columns} rows={evidence.rows} />;
       case "traces":
         return <TraceRows rows={evidence.rows} />;
       case "logs":
@@ -81,34 +82,30 @@ function EvidenceChart({ evidence, app, apps }: { evidence: TriageEvidence; app:
   );
 }
 
-function EvidenceTable({ columns, rows }: { columns: TriageColumn[]; rows: Record<string, unknown>[] }) {
-  const numeric = (column: TriageColumn) => rows.some((row) => typeof row[column.key] === "number") && column.unit !== "time";
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wider text-muted">
-            {columns.map((column) => (
-              <th key={column.key} className={cn("whitespace-nowrap px-3 py-1.5 font-semibold", numeric(column) && "text-right")}>
-                {column.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={index} className="border-t border-border/60">
-              {columns.map((column) => (
-                <td key={column.key} className={cn("px-3 py-1.5 align-top", numeric(column) ? "tabular whitespace-nowrap text-right font-mono" : "break-words text-foreground", column.key === "resource" && "font-mono")}>
-                  <Cell value={row[column.key]} unit={column.unit} />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+/** Evidence rows have no identity of their own: each is keyed by where it stands. */
+interface EvidenceRow {
+  index: number;
+  values: Record<string, unknown>;
+}
+
+function EvidenceTable({ caption, columns, rows }: { caption: string; columns: TriageColumn[]; rows: Record<string, unknown>[] }) {
+  const tableRows = useMemo<EvidenceRow[]>(() => rows.map((values, index) => ({ index, values })), [rows]);
+  const tableColumns = useMemo<Column<EvidenceRow>[]>(
+    () =>
+      columns.map((column) => {
+        const numeric = rows.some((row) => typeof row[column.key] === "number") && column.unit !== "time";
+        return {
+          key: column.key,
+          header: column.label,
+          numeric,
+          headerClassName: "whitespace-nowrap",
+          cellClassName: cn("align-top", numeric ? "tabular whitespace-nowrap font-mono" : "break-words text-foreground", column.key === "resource" && "font-mono"),
+          cell: (row) => <Cell value={row.values[column.key]} unit={column.unit} />,
+        };
+      }),
+    [columns, rows],
   );
+  return <DataTable caption={caption} columns={tableColumns} rows={tableRows} rowKey={(row) => String(row.index)} density="compact" />;
 }
 
 function Cell({ value, unit }: { value: unknown; unit: string | null }) {

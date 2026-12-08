@@ -18,7 +18,7 @@ module TriageSerializer
     subject = finding.subject
     { id: subject.id, kind: subject.kind.serialize, severity: finding.severity.serialize, score: finding.score,
       app: subject.app, work: subject.work, name: subject.name, title: finding.title, summary: finding.summary,
-      figures: finding.figures, dismissal: dismissal && dismissal_json(dismissal, finding) }
+      figures: finding.figures, signature: finding.signature&.key, dismissal: dismissal && dismissal_json(dismissal, finding) }
   end
 
   # `regressed` only when the finding as it stands now is known.

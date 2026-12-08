@@ -37,8 +37,35 @@ module Triage
       @app = T.let(app.presence&.downcase, T.nilable(String))
       @subject = subject
       @answers = T.let({}, T::Hash[String, T::Array[Row]])
+      @series = T.let({}, T::Hash[String, T::Hash[Symbol, T.untyped]])
       @functions = T.let({}, T::Hash[[ Float, Float, String ], T::Array[T::Hash[Symbol, T.untyped]]])
       @stalls = T.let(nil, T.nilable(Stalls))
+      @found = T.let({}, T::Hash[T.class_of(Detector), T::Array[Finding]])
+      @fleet = T.let(nil, T.nilable(Scan))
+    end
+
+    # What a detector finds in this pass, worked out once: the list reads
+    # it, and so does Detectors::Shared, which compares every app's.
+    sig { params(detector: T.class_of(Detector)).returns(T::Array[Finding]) }
+    def found(detector)
+      @found[detector] ||= begin
+        reader = detector.new(self)
+        reader.findings.map do |finding|
+          signature = finding.signature || reader.signature(finding)
+          signature ? finding.signed(signature) : finding
+        end
+      end
+    end
+
+    # The pass over the whole fleet this one is part of: itself when it is
+    # one, else a scan of every app the asker may read over the same range,
+    # with no subject — a problem in another app is only "the same" when
+    # it is read the way the list reads it.
+    sig { returns(Scan) }
+    def fleet
+      return self if app.nil? && subject.nil?
+
+      @fleet ||= Scan.new(household: household, window: window, context: context)
     end
 
     # The moments the apps stalled, worked out once a pass: Stall reports
@@ -56,11 +83,11 @@ module Triage
     # since something happened.
     sig do
       params(source: String, group_by: T::Array[String], compute: T::Array[String], filter: String, baseline: T::Boolean,
-        order: T.nilable(String), limit: Integer, between: T.nilable([ Time, Time ])).returns(T::Array[Row])
+        order: T.nilable(String), limit: Integer, between: T.nilable([ Time, Time ]), metric: T.nilable(String)).returns(T::Array[Row])
     end
-    def table(source:, group_by:, compute:, filter:, baseline: false, order: nil, limit: Query::Request::MAX_LIMIT, between: nil)
+    def table(source:, group_by:, compute:, filter:, baseline: false, order: nil, limit: Query::Request::MAX_LIMIT, between: nil, metric: nil)
       params = request_params(source: source, shape: "table", baseline: baseline, filter: filter, between: between).merge(
-        "group_by" => group_by, "compute" => compute, "order" => order, "limit" => limit
+        "group_by" => group_by, "compute" => compute, "order" => order, "limit" => limit, "metric" => metric
       ).compact
       rows(params)
     end
@@ -84,10 +111,14 @@ module Triage
     end
 
     # A list answer's rows: newest first, or ranked by `order`. Memoised
-    # like a table.
-    sig { params(source: String, filter: String, limit: Integer, order: T.nilable(String)).returns(T::Array[Row]) }
-    def list(source:, filter:, limit:, order: nil)
-      params = request_params(source: source, shape: "list", baseline: false, filter: filter)
+    # like a table, and like one it reads a stretch of its own with
+    # `between`.
+    sig do
+      params(source: String, filter: String, limit: Integer, order: T.nilable(String), between: T.nilable([ Time, Time ]))
+        .returns(T::Array[Row])
+    end
+    def list(source:, filter:, limit:, order: nil, between: nil)
+      params = request_params(source: source, shape: "list", baseline: false, filter: filter, between: between)
         .merge("limit" => limit, "order" => order).compact
       rows(params)
     end
@@ -100,6 +131,15 @@ module Triage
         range = Profiles::Flamegraph::Range.new(from: from, to: to, filter: filter)
         Profiles::TopFunctions.rank(Profiles::Flamegraph.new(context: context, range: range).build, limit: 10)
       end
+    end
+
+    # A timeseries answer's series, memoised like a table: when something
+    # began and ended, bucket by bucket.
+    sig { params(source: String, filter: String, compute: T::Array[String], group_by: T::Array[String]).returns(T::Hash[Symbol, T.untyped]) }
+    def timeseries(source:, filter:, compute:, group_by: [])
+      params = request_params(source: source, shape: "timeseries", baseline: false, filter: filter)
+        .merge("compute" => compute, "group_by" => group_by.presence).compact
+      @series[JSON.generate(params)] ||= Query::Runner.run(Query::Request.from_params(params), context)
     end
 
     # The question behind a chart, for the console to ask: the baseline and

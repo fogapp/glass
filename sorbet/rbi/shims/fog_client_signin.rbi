@@ -48,6 +48,10 @@ module FogClient
       sig { returns(T.nilable(String)) }
       def email; end
 
+      # fog's https address for their picture (signin-contract › Profile), or nil.
+      sig { returns(T.nilable(String)) }
+      def picture; end
+
       sig { returns(T.nilable(T::Boolean)) }
       def email_verified; end
 
@@ -63,9 +67,22 @@ module FogClient
       sig { returns(T.nilable(String)) }
       def home; end
 
-      # A paired household's person, signed in by their own fog.
+      # A paired household's person, signed in by their own fog (§10.4).
       sig { returns(T::Boolean) }
       def visitor?; end
+
+      # When the app's session for this sign-in must end (unix seconds):
+      # fog's own session's end, capped at 30 days (12 hours for a visitor).
+      sig { returns(T.nilable(Integer)) }
+      def session_exp; end
+
+      sig { returns(T.nilable(Time)) }
+      def expires_at; end
+
+      # The subs this person had before their fog renewed its identity
+      # (fog_previous_sub), oldest first; never a visitor's.
+      sig { returns(T::Array[String]) }
+      def previous_subs; end
     end
 
     class Provider
@@ -82,6 +99,9 @@ module FogClient
           .returns(T::Boolean)
       end
       def self.check_throttled(provider, env = ENV, every: 30, http: nil, clock: nil); end
+
+      sig { void }
+      def self.reset_throttle!; end
 
       sig { params(raw: String, provider: FogClient::Signin::Provider, clock: T.untyped).returns(T::Boolean) }
       def self.verify(raw, provider, clock: nil); end
@@ -115,12 +135,44 @@ module FogClient
         sig { returns(T.nilable(String)) }
         def email; end
 
+        # fog's https address for their picture, or nil.
+        sig { returns(T.nilable(String)) }
+        def photo; end
+
         sig { returns(T.nilable(String)) }
         def role; end
       end
 
       # Included into ScimController; the actions are the kit's.
       module Controller; end
+    end
+
+    # Behind the gate (signin/gate.rb): identity from a verified Fog-Assertion.
+    module Gate
+      class Identity
+        sig { returns(String) }
+        def subject; end
+
+        sig { returns(String) }
+        def handle; end
+
+        sig { returns(T.nilable(String)) }
+        def name; end
+
+        sig { returns(T::Array[String]) }
+        def roles; end
+
+        sig { returns(T.nilable(String)) }
+        def role; end
+      end
+
+      module Rails
+        sig { returns(T.nilable(FogClient::Signin::Gate::Identity)) }
+        def fog_gate_identity; end
+
+        sig { void }
+        def require_fog_gate!; end
+      end
     end
   end
 end

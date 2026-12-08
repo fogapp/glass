@@ -64,7 +64,8 @@ module Fog
         points.concat(vitals_for(status))
         note_health(app, status)
         note_deploys(app, status)
-        app.update_columns(fog_state: { "rev" => status["currentRev"], "healthy" => status["healthy"], "state" => status["state"], "hosts" => status["hosts"] }) # rubocop:disable Rails/SkipsModelValidations
+        # Merged, not replaced: Fog::Stdout keeps its cursor here too.
+        app.update_columns(fog_state: app.fog_state.merge("rev" => status["currentRev"], "healthy" => status["healthy"], "state" => status["state"], "hosts" => status["hosts"])) # rubocop:disable Rails/SkipsModelValidations
       end
       write_points(points, apps)
       Result.new(apps: statuses.size, created: @created, points: points.size, markers: @markers)
@@ -160,14 +161,30 @@ module Fog
       return unless rev.is_a?(Integer) && rev != app.fog_state["rev"]
 
       detail = @client.call_tool("fog_app_get", { "name" => status["name"].to_s })
-      Array(detail["deploys"]).each do |deploy|
+      deploys = Array(detail["deploys"])
+      deploys.each do |deploy|
         next unless deploy.is_a?(Hash) && deploy["rev"].is_a?(Integer) && deploy["status"].to_s != "running"
         next if marker_exists?(app, deploy["rev"])
 
         at = deploy_time(deploy)
+        failed = deploy["status"].to_s == "failed"
         title = "Deploy ##{deploy['rev']} #{deploy['status']}#{deploy['actor'].present? ? " by #{deploy['actor']}" : ''}"
-        marker(app, title, kind: deploy["status"].to_s == "failed" ? "incident" : "deploy", attrs: { "fog" => "deploy", "rev" => deploy["rev"], "status" => deploy["status"] }, at: at)
+        attrs = { "fog" => "deploy", "rev" => deploy["rev"], "status" => deploy["status"] }
+        # fog tells how only the newest deploy failed.
+        attrs.merge!(failure_attrs(detail)) if failed && deploy.equal?(deploys.first)
+        marker(app, title, kind: failed ? "incident" : "deploy", attrs: attrs, at: at)
       end
+    end
+
+    # What a failure said, as fog_app_get gives it for the newest deploy:
+    # the line it died on (Triage's Deploys reads it, and finds the same
+    # line in another app's failed deploy) and fog's diagnosis, when the
+    # log matched a shape fog knows.
+    sig { params(detail: T::Hash[String, T.untyped]).returns(T::Hash[String, String]) }
+    def failure_attrs(detail)
+      diagnosis = detail["lastFailureDiagnosis"]
+      { "failure" => FailureLine.of(detail["lastFailureLog"].to_s),
+        "diagnosis" => diagnosis.is_a?(Hash) ? diagnosis["title"].to_s.presence&.first(200) : nil }.compact
     end
 
     sig { params(deploy: T::Hash[String, T.untyped]).returns(Time) }

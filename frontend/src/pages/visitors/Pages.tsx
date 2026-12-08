@@ -1,16 +1,16 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Panel, QueryBody } from "@/components/charts/Panel";
 import { BatchTimeseries } from "@/components/charts/BatchTimeseries";
 import { BarList } from "@/components/charts/BarList";
 import { useGlassBatch } from "@/lib/glassQuery";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable, type Column } from "@/fog-ui/fog/data-table";
 import { Failures } from "@/components/ui/Failures";
 import { useScope, withScope } from "@/lib/scope";
 import { useExploreHref, term } from "@/lib/explore";
 import { formatCount, num } from "@/lib/format";
 import { tableToBars } from "@/lib/bars";
-import type { Column, SortState } from "@/lib/dataTable";
+import type { SortState } from "@/fog-ui/fog/table-engine";
 import type { CellValue, TableResult } from "@/types";
 
 interface PageRow {
@@ -66,7 +66,9 @@ export function PagesTab() {
 /** Each route's views, visits and visitors; a route opens its pageviews in the Explorer. */
 function PagesTable({ rows }: { rows: TableResult["rows"] }) {
   const explore = useExploreHref();
-  const [sort, setSort] = useState<SortState>({ key: "views", direction: "desc" });
+  const navigate = useNavigate();
+  const viewsHref = useCallback((row: PageRow) => explore({ source: "page_events", shape: "list", filter: `kind:pageview ${term("route", row.route)}` }), [explore]);
+  const [sort, setSort] = useState<SortState | null>({ key: "views", direction: "desc" });
   const pages = useMemo<PageRow[]>(
     () => rows.map((row) => ({ route: row.route ?? null, views: num(row.count), visits: num(row["uniq(visit)"]), visitors: num(row["uniq(visitor)"]) })),
     [rows],
@@ -79,18 +81,18 @@ function PagesTable({ rows }: { rows: TableResult["rows"] }) {
         sortValue: (row) => (row.route === null ? null : String(row.route)),
         cell: (row) => (
           <Link
-            to={explore({ source: "page_events", shape: "list", filter: `kind:pageview ${term("route", row.route)}` })}
+            to={viewsHref(row)}
             className="block truncate font-mono text-[13px] text-foreground hover:text-primary"
           >
             {String(row.route ?? "(none)")}
           </Link>
         ),
       },
-      { key: "views", header: "Views", className: "w-24 text-right", sortValue: (row) => row.views, cell: (row) => <span className="tabular font-mono">{formatCount(row.views)}</span> },
-      { key: "visits", header: "Visits", className: "w-24 text-right", tier: "tablet", sortValue: (row) => row.visits, cell: (row) => <span className="tabular font-mono">{formatCount(row.visits)}</span> },
-      { key: "visitors", header: "Visitors", className: "w-24 text-right", sortValue: (row) => row.visitors, cell: (row) => <span className="tabular font-mono">{formatCount(row.visitors)}</span> },
+      { key: "views", header: "Views", className: "w-24", numeric: true, firstDirection: "desc", sortValue: (row) => row.views, cell: (row) => <span className="tabular font-mono">{formatCount(row.views)}</span> },
+      { key: "visits", header: "Visits", className: "w-24", numeric: true, firstDirection: "desc", hideBelow: "2xl", sortValue: (row) => row.visits, cell: (row) => <span className="tabular font-mono">{formatCount(row.visits)}</span> },
+      { key: "visitors", header: "Visitors", className: "w-24", numeric: true, firstDirection: "desc", sortValue: (row) => row.visitors, cell: (row) => <span className="tabular font-mono">{formatCount(row.visitors)}</span> },
     ],
-    [explore],
+    [viewsHref],
   );
-  return <DataTable caption="Pages by route" columns={columns} rows={pages} rowKey={(row) => String(row.route)} sort={sort} onSortChange={setSort} fluid />;
+  return <DataTable caption="Pages by route" columns={columns} rows={pages} rowKey={(row) => String(row.route)} sort={sort} onSortChange={setSort} fixed onRowClick={(row) => void navigate(viewsHref(row))} />;
 }

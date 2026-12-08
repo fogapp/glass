@@ -59,7 +59,7 @@ module Demo
       @cache_break = @now - 30 * 3600
       @cache_fix = @now - 8 * 3600
       @stall_at = @now - 3 * 3600
-      @harness_series = Hash.new { |hash, key| hash[key] = {} }
+      @harness_series = series_store
       releases = harness_releases
 
       write_harness_markers(app, releases)
@@ -438,18 +438,7 @@ module Demo
       harness_add([ "ai.ttft", "dist", "ms", tags ], at, call["ttft"].to_f) if call["ttft"]
     end
 
-    def harness_add(series, at, value)
-      raw = at >= (@now - Generator::RAW_METRIC_WINDOW).to_f
-      width = raw ? 10 : 300
-      bucket = [ raw, at.to_i - at.to_i % width ]
-      cell = (@harness_series[series][bucket] ||= { n: 0, sum: 0.0, min: value, max: value, last: value, sketch: series[1] == "dist" ? Telemetry::Sketch.new : nil })
-      cell[:n] += 1
-      cell[:sum] += value
-      cell[:min] = [ cell[:min], value ].min
-      cell[:max] = [ cell[:max], value ].max
-      cell[:last] = value
-      cell[:sketch]&.add(value)
-    end
+    def harness_add(series, at, value) = add_cell(@harness_series, series, at, value)
 
     def write_harness_metrics(app)
       gauges = [
@@ -461,31 +450,8 @@ module Demo
         [ "aio.approvals.pending", nil, ->(t) { t >= @stall_at && t < @stall_at + 660 ? 1 : 0 } ],
         [ "aio.fleet.running", nil, ->(t) { (1.4 * activity(t) + Math.sin(t.to_f / 1900).abs).round } ]
       ]
-      raw_from = (@now - Generator::RAW_METRIC_WINDOW).to_i
-      gauges.each do |name, unit, value|
-        series = [ name, "gauge", unit, { "process" => PROCESS } ]
-        (@from.to_i - @from.to_i % 300...raw_from).step(300) do |at|
-          mid = [ value.call(Time.at(at + 150)), 0 ].max.to_f
-          @harness_series[series][[ false, at ]] = { n: 30, sum: mid * 30, min: mid * 0.96, max: mid * 1.05, last: mid, sketch: nil }
-        end
-        (raw_from - raw_from % 10...@now.to_i).step(10) do |at|
-          sample = [ value.call(Time.at(at)), 0 ].max.to_f
-          @harness_series[series][[ true, at ]] = { n: 1, sum: sample, min: sample, max: sample, last: sample, sketch: nil }
-        end
-      end
-
-      definitions = @harness_series.keys
-      ids = register_series(app, definitions)
-      raw = []
-      folded = []
-      definitions.zip(ids).each do |series, id|
-        @harness_series[series].each do |(is_raw, at), cell|
-          row = { series_id: id, ts: Time.at(at).utc, n: cell[:n], sum: cell[:sum], min: cell[:min], max: cell[:max], last: cell[:last],
-                  sketch: cell[:sketch]&.to_pairs }
-          (is_raw ? raw : folded) << row
-        end
-      end
-      write_points(raw: raw, folded: folded)
+      gauges.each { |name, unit, value| gauge_cells(@harness_series, [ name, "gauge", unit, { "process" => PROCESS } ], &value) }
+      write_series(app, @harness_series)
     end
 
     def write_harness_process(app, releases)

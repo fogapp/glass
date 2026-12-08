@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
-import { safeReturnPath } from "@/lib/returnPath";
+import { fogSigninUrl, readReturnTo } from "@/fog-ui/fog/return-to";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, apiErrorMessage } from "@/api/client";
 import { loginWithPasskey, passkeyErrorMessage, passkeysSupported } from "@/lib/passkeys";
@@ -26,7 +26,7 @@ export function Login() {
   const { signIn, completeSetup, adoptSession, isAuthenticated } = useAuth();
   // Where the person was headed when the console sent them here (an
   // approval page from fog's Integrations tab), kept through either sign-in.
-  const returnTo = safeReturnPath(new URLSearchParams(window.location.search).get("return_to"));
+  const returnTo = readReturnTo();
   // Set once a restore is armed: the app restarts itself to recover.
   const [restarting, setRestarting] = useState(false);
   const setupQuery = useQuery({
@@ -171,7 +171,7 @@ export function Login() {
               <Button
                 type="button"
                 className="w-full"
-                onClick={() => window.location.assign(`/auth/oidc/start?return_to=${encodeURIComponent(returnTo)}`)}
+                onClick={() => window.location.assign(fogSigninUrl(returnTo))}
               >
                 Sign in with fog
               </Button>

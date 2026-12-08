@@ -8,9 +8,21 @@ import type { App, LogRow } from "@/types";
 
 /**
  * Log lines, newest first: when, level, app, message. A line opens in
- * place to show where it came from and the trace it was written under.
+ * place to show where it came from and the trace it was written under —
+ * or, where the page has a panel for it (`onOpen`), hands the line to that
+ * instead; `selected` is the one the panel is showing.
  */
-export function LogLines({ rows, apps }: { rows: LogRow[]; apps: App[] | undefined }) {
+export function LogLines({
+  rows,
+  apps,
+  onOpen,
+  selected,
+}: {
+  rows: LogRow[];
+  apps: App[] | undefined;
+  onOpen?: (line: LogRow) => void;
+  selected?: (line: LogRow) => boolean;
+}) {
   const [expanded, setExpanded] = useState<number | null>(null);
   return (
     <ul className="divide-y divide-border/70 font-mono text-xs">
@@ -18,8 +30,13 @@ export function LogLines({ rows, apps }: { rows: LogRow[]; apps: App[] | undefin
         <li key={index}>
           <button
             type="button"
-            onClick={() => setExpanded(expanded === index ? null : index)}
-            className={cn("flex w-full items-start gap-2 px-2 py-1 text-left hover:bg-surface-raised", expanded === index && "bg-surface-raised")}
+            onClick={() => (onOpen ? onOpen(line) : setExpanded(expanded === index ? null : index))}
+            aria-current={selected?.(line) ? "true" : undefined}
+            className={cn(
+              "flex w-full items-start gap-2 px-2 py-1 text-left hover:bg-surface-raised",
+              expanded === index && "bg-surface-raised",
+              selected?.(line) && "bg-primary/10 shadow-[inset_2px_0_0_var(--color-primary)]",
+            )}
           >
             <span className="tabular w-24 shrink-0 whitespace-nowrap text-muted">{formatClock(line.ts)}</span>
             <span className={cn("w-11 shrink-0 uppercase", levelClass(line.level, false))}>{line.level}</span>

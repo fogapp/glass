@@ -31,6 +31,7 @@ import {
   TRIAGE_KINDS,
   TRIAGE_SEVERITIES,
   type App,
+  type DevopHandover,
   type TriageDetail,
   type TriageDismissalMode,
   type TriageFinding,
@@ -38,6 +39,7 @@ import {
   type TriageSeverity,
 } from "@/types";
 import { EvidenceBlock } from "@/components/triage/Evidence";
+import { DevopPanel } from "@/components/devop/DevopPanel";
 
 /** Ranges are asked for on the minute, so a live tick is a cache hit. */
 const SEVERITY_FILTERS = ["all", ...TRIAGE_SEVERITIES] as const;
@@ -262,7 +264,8 @@ function SeverityBar({ severity }: { severity: TriageSeverity }) {
   return <span className={cn("w-1 shrink-0 self-stretch rounded-full", SEVERITY_BARS[severity])} title={SEVERITY_LABELS[severity]} aria-label={SEVERITY_LABELS[severity]} />;
 }
 
-function FindingDetail({
+/** One finding worked up: what it is, the facts, the evidence, the steps, the brief. `bare` leaves the title to whatever frames it (a Sheet). */
+export function FindingDetail({
   id,
   from,
   to,
@@ -315,6 +318,8 @@ function FindingDetail({
         <DetailActions detail={data} />
         <DismissalControls detail={data} onAnswered={onAnswered} />
       </header>
+
+      <FindingDevop detail={data} />
 
       <Section title="What this is">
         <p className="text-sm leading-relaxed text-muted">{data.description}</p>
@@ -444,6 +449,20 @@ function DismissalControls({ detail, onAnswered }: { detail: TriageDetail; onAns
       {buttons.length > 0 ? <div className="flex flex-wrap gap-2">{buttons}</div> : null}
       <FormError message={error} className="text-xs" />
     </div>
+  );
+}
+
+/** The issue Devop keeps for this finding, with its link — or, when Devop has none open, handing the finding over. */
+function FindingDevop({ detail }: { detail: TriageDetail }) {
+  return (
+    <DevopPanel
+      queryKey={keys.devop.finding(detail.id)}
+      path={`/triage/${detail.id}/devop`}
+      send={() => api.put<DevopHandover>(`/triage/${detail.id}/devop`, { from: detail.from, to: detail.to })}
+      subtitle="hand this finding over to be investigated"
+      noun="finding"
+      sends="Devop gets this finding as the brief below, with its facts."
+    />
   );
 }
 

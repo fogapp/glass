@@ -1,0 +1,59 @@
+/*
+ * fog-ui adapter: template family
+ * (stamp, stream, feed, hook, fit, net, glass, devop, cometh, clerk, once).
+ *
+ * The app owns this file: edit it freely, fog-ui never overwrites it.
+ * It maps the app's own colours onto the theme colours fog-ui components
+ * use (see fog-ui/TOKENS.md). Each line points at a colour the app already
+ * has, so dark mode and any theme switching carry over unchanged.
+ *
+ * Import it after Tailwind and fog-ui/theme.css:
+ *   @import "tailwindcss";
+ *   @import "./fog-ui/theme.css";
+ *   @import "./fog-ui.adapter.css";
+ */
+@theme inline {
+  /* shadcn's "accent" is the neutral hover/selected surface, not a brand
+     colour. feed and net already define --color-accent for something else:
+     rename theirs before adopting (see TOKENS.md), then keep these lines. */
+  --color-accent: var(--color-surface-raised);
+  --color-accent-foreground: var(--color-foreground);
+  --color-secondary: var(--color-surface-raised);
+  --color-secondary-foreground: var(--color-foreground);
+  --color-destructive: var(--color-negative);
+  /* The template's "muted" is a text colour; shadcn calls that muted-foreground. */
+  --color-muted-foreground: var(--color-muted);
+  --color-ring: var(--color-primary);
+
+  --color-sidebar: var(--color-surface);
+  --color-sidebar-foreground: var(--color-foreground);
+  --color-sidebar-primary: var(--color-primary);
+  --color-sidebar-primary-foreground: var(--color-primary-foreground);
+  /* Apps with list tokens (stamp, cometh, clerk, devop) can use
+     var(--color-row-hover) here instead. */
+  --color-sidebar-accent: var(--color-surface-raised);
+  --color-sidebar-accent-foreground: var(--color-foreground);
+  --color-sidebar-border: var(--color-border);
+  --color-sidebar-ring: var(--color-primary);
+
+  /* fog-ui's dropdown menu (the dock's account menu) sits on a popover. */
+  --color-popover: var(--color-surface);
+  --color-popover-foreground: var(--color-foreground);
+}
+
+/* Glass's scope bar is h-11, so the sidebar's header matches it and its
+   divider runs on into the bar's. Unlayered, so it outranks fog-ui's h-12
+   utility. */
+[data-fog="sidebar-brand"] {
+  height: 2.75rem;
+}
+
+/* shadcn's components style dark mode with Tailwind's dark: variant, which
+   by default follows the system. Glass's theme is its own (useTheme sets
+   <html data-theme>), so dark: follows that instead: a light Glass on a dark
+   system keeps light inputs and tabs. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* fog-ui's tables keep fog-ui's own look, the same in every app: row hover
+   and group bands are its defaults, as Glass's accent is already its
+   neutral raised surface. */

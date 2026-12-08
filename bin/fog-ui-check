@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# fog-ui-check: managed by fog-ui (http://gitea.lan/matthew/fog-ui); do not edit.
+#
+# Fails when anything fog-ui copied into this app differs from the copy
+# recorded in fog-ui.sha256: a file edited by hand, deleted, or added inside
+# the managed folder. Fix a component upstream in fog-ui, then run
+# `fog-ui update` here. Needs only bash and sha256sum or shasum.
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+
+if [ ! -f fog-ui.sha256 ] || [ ! -f fog-ui.json ]; then
+  echo "fog-ui-check: fog-ui.json or fog-ui.sha256 is missing; run \`fog-ui add\` again."
+  exit 1
+fi
+
+if command -v sha256sum >/dev/null 2>&1; then
+  sum=(sha256sum)
+else
+  sum=(shasum -a 256)
+fi
+
+status=0
+
+# Compare each file ourselves: `-c` output differs between GNU coreutils,
+# macOS's sha256sum, and shasum, especially for deleted files.
+bad=""
+while read -r want path; do
+  [ -n "$path" ] || continue
+  if [ ! -f "$path" ]; then
+    bad+="  deleted  $path"$'\n'
+  elif [ "$("${sum[@]}" "$path" | awk '{print $1}')" != "$want" ]; then
+    bad+="  edited   $path"$'\n'
+  fi
+done < fog-ui.sha256
+if [ -n "$bad" ]; then
+  echo "fog-ui-check: these managed files differ from what fog-ui copied in:"
+  printf '%s' "$bad"
+  status=1
+fi
+
+dir=$(sed -n 's/^[[:space:]]*"dir":[[:space:]]*"\([^"]*\)".*/\1/p' fog-ui.json)
+if [ -n "$dir" ] && [ -d "$dir" ]; then
+  extra=$(comm -23 <(find "$dir" -type f | LC_ALL=C sort) <(awk '{print $2}' fog-ui.sha256 | LC_ALL=C sort))
+  if [ -n "$extra" ]; then
+    echo "fog-ui-check: files added inside $dir (it holds only fog-ui's copies):"
+    echo "$extra" | sed 's/^/  /'
+    status=1
+  fi
+fi
+
+if [ "$status" -ne 0 ]; then
+  echo "Change components in fog-ui and run \`fog-ui update\`; keep app-specific styling in fog-ui.adapter.css."
+else
+  echo "fog-ui-check: managed copies match fog-ui.sha256."
+fi
+exit "$status"

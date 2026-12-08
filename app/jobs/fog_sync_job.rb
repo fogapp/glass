@@ -8,7 +8,7 @@ class FogSyncJob < ApplicationJob
   include ManagedJob
 
   JOB_KEY = "fog_sync"
-  DESCRIPTION = "Read fog's app roster, container vitals, health and deploys through its MCP tools."
+  DESCRIPTION = "Read fog's app roster, container vitals, health, deploys and containers' slow or large request lines through its MCP tools."
 
   queue_as :fog
   limits_concurrency key: JOB_KEY, duration: 5.minutes
@@ -25,7 +25,12 @@ class FogSyncJob < ApplicationJob
     begin
       result = Fog::Sync.call(household: household, client: client)
       setting.update_columns(fog_last_synced_at: Time.current, fog_last_error: nil) # rubocop:disable Rails/SkipsModelValidations
-      "#{result.apps} apps (#{result.created} new), #{result.points} vitals, #{result.markers} markers"
+      # After the roster, which says which apps are running; its own
+      # failure (a fog without the tool) never costs the vitals.
+      stdout = Fog::Stdout.call(household: household, client: client)
+      skipped = stdout.error
+      lines = skipped ? "stdout skipped: #{skipped.truncate(80)}" : "#{stdout.kept} of #{stdout.lines} stdout lines kept"
+      "#{result.apps} apps (#{result.created} new), #{result.points} vitals, #{result.markers} markers, #{lines}"
     rescue UpstreamHttpClient::Error => e
       setting.update_columns(fog_last_error: e.message.truncate(250)) # rubocop:disable Rails/SkipsModelValidations
       Activity.record(source: "fog", event: "fog.sync_failed", severity: Activity::Severity::Warn, summary: "fog sync failed: #{e.message}")

@@ -34,9 +34,25 @@ export function useGlassQueries(specs: QuerySpec[], options: { live?: boolean; e
     queryFn: ({ signal }) => api.post<{ results: QueryAnswer[] }>("/query", { queries: rounded }, { signal }),
     enabled: rounded.length > 0 && options.enabled !== false,
     refetchInterval: options.live ? LIVE_REFETCH_MS : false,
-    placeholderData: (previous) => previous,
+    // Answers are read by position: the last batch's stand in only while it asked the same questions.
+    placeholderData: (previous, previousQuery) => (sameQuestions(previousQuery?.queryKey[2], rounded) ? previous : undefined),
     staleTime: 5_000,
   });
+}
+
+/**
+ * Whether two batches ask the same questions, position for position, over
+ * what may be a different scope (range, filter, step). Only then can one's
+ * answers be shown while the other loads: a table read as a timeseries has
+ * no `series`, and one lens's counts are not another's.
+ */
+export function sameQuestions(previous: unknown, next: QuerySpec[]): boolean {
+  if (!Array.isArray(previous) || previous.length !== next.length) return false;
+  return next.every((spec, index) => question(previous[index] as QuerySpec) === question(spec));
+}
+
+function question({ source, shape, metric, compute, group_by, field }: QuerySpec): string {
+  return JSON.stringify([source, shape, metric, compute, group_by, field]);
 }
 
 /** A spec of a page's batch: its range is the scope's unless it names one. */

@@ -28,6 +28,18 @@ module Triage
     sig { abstract.params(finding: Finding).returns(Detail) }
     def detail(finding); end
 
+    # What the finding is about with its app taken out, for Detectors::Shared
+    # to find in other apps — nil for a subject that is one app's own: an
+    # endpoint, a job, a query.
+    sig { overridable.params(finding: Finding).returns(T.nilable(Signature)) }
+    def signature(finding) = nil
+
+    # Where a subject's occurrences are — a source and the filter that picks
+    # them out — for Detectors::Shared to say when each app began and
+    # stopped saying it. nil for a subject that is not a set of rows.
+    sig { overridable.params(subject: Subject).returns(T.nilable([ String, String ])) }
+    def occurrences(subject) = nil
+
     private
 
     sig { returns(Scan) }
@@ -88,9 +100,11 @@ module Triage
         rows: rows.map { |row| row.select { |key, value| TRACE_FIELDS.include?(key) && !value.nil? } })
     end
 
-    sig { params(title: String, filter: String, limit: Integer, note: T.nilable(String)).returns(Evidence) }
-    def logs(title, filter, limit: 12, note: nil)
-      rows = scan.list(source: "logs", filter: filter, limit: limit)
+    sig do
+      params(title: String, filter: String, limit: Integer, note: T.nilable(String), between: T.nilable([ Time, Time ])).returns(Evidence)
+    end
+    def logs(title, filter, limit: 12, note: nil, between: nil)
+      rows = scan.list(source: "logs", filter: filter, limit: limit, between: between)
       Evidence.new(type: Evidence::Type::Logs, title: title, note: note,
         rows: rows.map { |row| row.slice("ts", "app", "level", "message", "source", "release", "trace").compact })
     end

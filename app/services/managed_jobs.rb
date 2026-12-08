@@ -51,6 +51,7 @@ module ManagedJobs
     Definition.new(job: RollupMetricsJob, label: "Roll up metrics"),
     Definition.new(job: EvaluateMonitorsJob, label: "Evaluate monitors"),
     Definition.new(job: FogSyncJob, label: "Sync with fog"),
+    Definition.new(job: EmbedSignaturesJob, label: "Place Triage's problems with think"),
     Definition.new(job: PruneOperationalDataJob, label: "Prune operational data"),
     Definition.new(
       job: ProduceBackupJob, label: "Produce backup artifact",

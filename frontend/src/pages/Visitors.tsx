@@ -2,7 +2,7 @@ import { useParams } from "react-router-dom";
 import { PageBody } from "@/components/layout/PageBody";
 import { PAGE_X } from "@/components/layout/pageLayout";
 import { cn } from "@/lib/cn";
-import { Tabs } from "@/components/ui/Tabs";
+import { TabNav } from "@/components/ui/Tabs";
 import { useScopedNavigate } from "@/lib/scopeHref";
 import { OverviewTab } from "@/pages/visitors/Overview";
 import { PagesTab } from "@/pages/visitors/Pages";
@@ -35,7 +35,7 @@ export function Visitors() {
   return (
     <div>
       <div className={cn("border-b border-border", PAGE_X)}>
-        <Tabs tabs={TABS} active={active} onChange={(next) => go(next === "overview" ? "/visitors" : `/visitors/${next}`)} label="Visitor sections" />
+        <TabNav tabs={TABS.map((entry) => ({ ...entry, to: entry.key === "overview" ? "/visitors" : `/visitors/${entry.key}` }))} active={active} label="Visitor sections" />
       </div>
       <PageBody className="py-4">
         {active === "overview" ? <OverviewTab /> : null}

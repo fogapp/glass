@@ -9,7 +9,7 @@ Gem::Specification.new do |s|
   s.description = "Zero-dependency client for the FOG_API_URL surface Fog injects into every " \
                   "managed app: list federated peers and their exposed apps, request " \
                   "introductions. Inert without the env vars — apps must run identically " \
-                  "outside Fog (fog's docs/federation-contract.md)."
+                  "outside Fog (docs/federation-contract.md)."
   s.authors     = ["Matthew Werner"]
   s.homepage    = "https://github.com/fogapp/fog"
   s.license     = "MIT"

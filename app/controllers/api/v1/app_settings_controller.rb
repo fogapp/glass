@@ -17,6 +17,7 @@ module Api
       def update
         setting = AppSetting.current
         setting.assign_attributes(params.permit(:ntfy_url, :ntfy_topic, :disk_budget_mb, :fog_url, :fog_sync_enabled))
+        setting.triage_embedding_model = params[:triage_embedding_model].to_s.strip.presence if params.key?(:triage_embedding_model)
         setting.fog_token = params[:fog_token].to_s if params[:fog_token].present?
         setting.fog_token = nil if bool_param(:clear_fog_token)
         # Blank means "leave it": the token is never sent back, so the form
@@ -44,6 +45,18 @@ module Api
           client ? client.test_connection : [ false, "Enter fog's URL and an MCP token first" ]
         end
         FogSyncJob.perform_later if ok
+      end
+
+      # Settings › Triage's choice of embedding model: what think will
+      # answer for.
+      sig { void }
+      def think_models
+        client = ThinkClient.from_env
+        return render_errors([ "think isn't connected — connect it on Glass's Integrations tab in fog" ], status: :unprocessable_content) if client.nil?
+
+        render json: { models: client.models }
+      rescue UpstreamHttpClient::Error => e
+        render_errors([ "think didn't answer: #{e.message}" ], status: :bad_gateway)
       end
 
       sig { void }

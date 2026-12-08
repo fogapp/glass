@@ -1,6 +1,7 @@
 import { lazy, type ComponentType } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { loginPath } from "@/fog-ui/fog/return-to";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/layout/AppShell";
 import { createQueryClient } from "@/lib/queryClient";
@@ -26,6 +27,7 @@ const AppShow = lazyPage(() => import("@/pages/AppShow"), "AppShow");
 const Explore = lazyPage(() => import("@/pages/Explore"), "Explore");
 const Traces = lazyPage(() => import("@/pages/Traces"), "Traces");
 const Profiles = lazyPage(() => import("@/pages/Profiles"), "Profiles");
+const Ai = lazyPage(() => import("@/pages/Ai"), "Ai");
 const Logs = lazyPage(() => import("@/pages/Logs"), "Logs");
 const Visitors = lazyPage(() => import("@/pages/Visitors"), "Visitors");
 const Dashboards = lazyPage(() => import("@/pages/Dashboards"), "Dashboards");
@@ -33,17 +35,14 @@ const Monitors = lazyPage(() => import("@/pages/Monitors"), "Monitors");
 const Fleet = lazyPage(() => import("@/pages/Fleet"), "Fleet");
 const ActivityLog = lazyPage(() => import("@/pages/ActivityLog"), "ActivityLog");
 const Settings = lazyPage(() => import("@/pages/Settings"), "Settings");
+const Connect = lazyPage(() => import("@/pages/Connect"), "Connect");
 
 const queryClient = createQueryClient();
 
 function ProtectedRoutes() {
   const { isAuthenticated } = useAuth();
-  const location = useLocation();
-  if (!isAuthenticated) {
-    // Only a deep link worth coming back to; the overview is the default.
-    const back = location.pathname === "/" ? "" : `?return_to=${encodeURIComponent(location.pathname + location.search)}`;
-    return <Navigate to={`/login${back}`} replace />;
-  }
+  const { pathname, search, hash } = useLocation();
+  if (!isAuthenticated) return <Navigate to={loginPath(pathname + search + hash)} replace />;
 
   return (
     <Routes>
@@ -61,6 +60,7 @@ function ProtectedRoutes() {
         <Route path="traces" element={<Traces />} />
         <Route path="traces/:id" element={<Traces />} />
         <Route path="profiles" element={<Profiles />} />
+        <Route path="ai" element={<Ai />} />
         <Route path="logs" element={<Logs />} />
         <Route path="visitors" element={<Visitors />} />
         <Route path="visitors/:tab" element={<Visitors />} />
@@ -73,6 +73,7 @@ function ProtectedRoutes() {
         <Route path="activity" element={<ActivityLog />} />
         <Route path="settings" element={<Settings />} />
         <Route path="settings/:section" element={<Settings />} />
+        <Route path="connect" element={<Connect />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

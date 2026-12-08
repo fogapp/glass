@@ -12,11 +12,25 @@ function initialTheme(): Theme {
   return "dark";
 }
 
+/** Puts a theme on the page: the tokens, and the browser's own chrome, which
+ *  wears the page's background — read from the token rather than said twice. */
+function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  const background = getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim();
+  if (background) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", background);
+}
+
+/** The chosen theme before anything renders, so the pages outside the shell
+ *  (sign-in, setup) wear it too. */
+export function applyStoredTheme() {
+  applyTheme(initialTheme());
+}
+
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(initialTheme);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    applyTheme(theme);
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 
