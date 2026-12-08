@@ -47,17 +47,28 @@ module Triage
       [ /\b(0x)?[0-9a-f]{12,}\b/i, "<hex>" ],
       # Quoted values — but not the apostrophe in "couldn't".
       [ /"[^"]*"|(?<!\w)'[^']*'|`[^`]*`|“[^”]*”/, "<…>" ],
-      [ %r{(?<![\w<])/(?:[\w.@%~-]+/)*[\w.@%~-]+}, "<path>" ],
-      # A number standing on its own, units kept ("30.5s" → "#s"); not the
-      # digits inside a name ("Qwen3", "utf8").
-      [ /(?<![\w.])\d+([.:,]\d+)*/, "#" ]
+      [ %r{(?<![\w<])/(?:[\w.@%~-]+/)*[\w.@%~-]+}, "<path>" ]
     ].freeze, T::Array[[ Regexp, String ]])
+
+    # A number standing on its own, units kept ("30.5s" → "#s"); not the
+    # digits inside a name ("Qwen3", "utf8").
+    NUMBER = /(?<![\w.])\d+([.:,]\d+)*/
+
+    # A status said as one ("http 502", "status=503", "status code 404") is
+    # what failed, not what varies: a 502 and a 503 are two problems.
+    STATUS_BEFORE = /\b(?:https?|status(?:[\s_-]*code)?|code)[\s=:]*\z/i
+    STATUS = /\A[1-5]\d\d\z/
 
     # A message as a shape: the words kept, what varies replaced, space
     # squeezed. Two sayings of one message are one shape.
     sig { params(text: String).returns(String) }
     def self.shape(text)
       shaped = SHAPES.reduce(text.to_s.squish) { |memo, (pattern, placeholder)| memo.gsub(pattern, placeholder) }
+      shaped = shaped.gsub(NUMBER) do
+        match = T.must(Regexp.last_match)
+        number = match[0].to_s
+        number.match?(STATUS) && match.pre_match.match?(STATUS_BEFORE) ? number : "#"
+      end
       shaped.squeeze(" ").strip.first(MAX_TEXT)
     end
 

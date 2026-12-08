@@ -65,7 +65,7 @@ module Fog
         note_health(app, status)
         note_deploys(app, status)
         # Merged, not replaced: Fog::Stdout keeps its cursor here too.
-        app.update_columns(fog_state: app.fog_state.merge("rev" => status["currentRev"], "healthy" => status["healthy"], "state" => status["state"], "hosts" => status["hosts"])) # rubocop:disable Rails/SkipsModelValidations
+        app.update_columns(fog_state: app.fog_state.merge("rev" => status["currentRev"], "deploy" => status["lastDeployId"], "healthy" => status["healthy"], "state" => status["state"], "hosts" => status["hosts"])) # rubocop:disable Rails/SkipsModelValidations
       end
       write_points(points, apps)
       Result.new(apps: statuses.size, created: @created, points: points.size, markers: @markers)
@@ -153,23 +153,29 @@ module Fog
       marker(app, healthy ? "Healthy again" : "Health check failing", kind: healthy ? "event" : "incident", attrs: { "fog" => "health" })
     end
 
-    # A rev fog has since deployed: fog_app_get carries the last few deploys
-    # with their outcome; each becomes a marker once.
+    # A deploy fog has since finished: fog_app_get carries the last few
+    # deploys with their outcome; each becomes a marker once.
+    #
+    # fog's rev is the app's configuration, not a deploy: an update or a
+    # rollback deploys the rev already current, so watching it alone missed
+    # every one. The newest finished deploy's id (`lastDeployId`) moves with
+    # each; a fog too old to send it is watched by rev, as before.
     sig { params(app: App, status: T::Hash[String, T.untyped]).void }
     def note_deploys(app, status)
-      rev = status["currentRev"]
-      return unless rev.is_a?(Integer) && rev != app.fog_state["rev"]
+      return unless deployed_since?(app, status)
 
       detail = @client.call_tool("fog_app_get", { "name" => status["name"].to_s })
       deploys = Array(detail["deploys"])
       deploys.each do |deploy|
         next unless deploy.is_a?(Hash) && deploy["rev"].is_a?(Integer) && deploy["status"].to_s != "running"
-        next if marker_exists?(app, deploy["rev"])
 
         at = deploy_time(deploy)
+        next if marker_exists?(app, deploy, at)
+
         failed = deploy["status"].to_s == "failed"
         title = "Deploy ##{deploy['rev']} #{deploy['status']}#{deploy['actor'].present? ? " by #{deploy['actor']}" : ''}"
-        attrs = { "fog" => "deploy", "rev" => deploy["rev"], "status" => deploy["status"] }
+        attrs = { "fog" => "deploy", "deploy" => deploy["id"].is_a?(Integer) ? deploy["id"] : nil,
+                  "rev" => deploy["rev"], "status" => deploy["status"] }.compact
         # fog tells how only the newest deploy failed.
         attrs.merge!(failure_attrs(detail)) if failed && deploy.equal?(deploys.first)
         marker(app, title, kind: failed ? "incident" : "deploy", attrs: attrs, at: at)
@@ -194,9 +200,24 @@ module Fog
       @now
     end
 
-    sig { params(app: App, rev: Integer).returns(T::Boolean) }
-    def marker_exists?(app, rev)
-      Telemetry::Marker.where(app_id: app.telemetry_id, source: "fog", ts: (@now - 30.days)..).where("attrs->>'rev' = ?", rev.to_s).exists?
+    sig { params(app: App, status: T::Hash[String, T.untyped]).returns(T::Boolean) }
+    def deployed_since?(app, status)
+      last = status["lastDeployId"]
+      return last != app.fog_state["deploy"] if last.is_a?(Integer)
+
+      rev = status["currentRev"]
+      rev.is_a?(Integer) && rev != app.fog_state["rev"] ? true : false
+    end
+
+    # A deploy is marked once: by fog's id for it, or — for a marker made
+    # before fog sent one, or by a fog that still does not — by its rev and
+    # the moment it ended, which tells apart two deploys of the same rev.
+    sig { params(app: App, deploy: T::Hash[String, T.untyped], at: Time).returns(T::Boolean) }
+    def marker_exists?(app, deploy, at)
+      markers = Telemetry::Marker.where(app_id: app.telemetry_id, source: "fog", ts: (@now - 30.days)..)
+      same = markers.where("attrs->>'deploy' IS NULL AND attrs->>'rev' = ? AND ts = ?", deploy["rev"].to_s, at)
+      same = markers.where("attrs->>'deploy' = ?", deploy["id"].to_s).or(same) if deploy["id"].is_a?(Integer)
+      same.exists?
     end
 
     sig { params(app: App, title: String, kind: String, attrs: T::Hash[String, T.untyped], at: Time).void }

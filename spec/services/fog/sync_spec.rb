@@ -43,6 +43,40 @@ RSpec.describe Fog::Sync do
     expect(Telemetry::Marker.where(app_id: app.telemetry_id).order(:ts).last.title).to eq("Health check failing")
   end
 
+  it "marks an update or a rollback, which deploys the rev already current" do
+    first = { "id" => 40, "rev" => 3, "status" => "succeeded", "actor" => "admin", "startedAt" => (now - 9_000).iso8601, "finishedAt" => (now - 8_900).iso8601 }
+    stub_tools(apps: [ { "name" => "glass", "currentRev" => 3, "lastDeployId" => 40 } ], detail: { "deploys" => [ first ] })
+    expect(described_class.call(household: household, client: client, now: now).markers).to eq(1)
+    app = App.unscoped.find_by(household_id: household.id, slug: "glass")
+    expect(app.fog_state).to include("rev" => 3, "deploy" => 40)
+
+    update = { "id" => 41, "rev" => 3, "status" => "succeeded", "actor" => "update", "startedAt" => (now - 300).iso8601, "finishedAt" => (now - 120).iso8601 }
+    stub_tools(apps: [ { "name" => "glass", "currentRev" => 3, "lastDeployId" => 41 } ], detail: { "deploys" => [ update, first ] })
+    expect(described_class.call(household: household, client: client, now: now).markers).to eq(1)
+    markers = Telemetry::Marker.where(app_id: app.telemetry_id).order(:ts)
+    expect(markers.map(&:title)).to eq([ "Deploy #3 succeeded by admin", "Deploy #3 succeeded by update" ])
+    expect(markers.map { |marker| marker.attrs["deploy"] }).to eq([ 40, 41 ])
+
+    # Nothing finished since: fog is not asked again.
+    stub_tools(apps: [ { "name" => "glass", "currentRev" => 3, "lastDeployId" => 41 } ], detail: { "deploys" => [ { "id" => 42, "rev" => 3, "status" => "succeeded", "startedAt" => now.iso8601 } ] })
+    expect(described_class.call(household: household, client: client, now: now + 60).markers).to eq(0)
+  end
+
+  it "does not mark again a deploy marked before fog sent its id" do
+    finished = now - 8_900
+    stub_tools(apps: [ { "name" => "glass", "currentRev" => 3 } ],
+      detail: { "deploys" => [ { "rev" => 3, "status" => "succeeded", "actor" => "admin", "startedAt" => (now - 9_000).iso8601, "finishedAt" => finished.iso8601 } ] })
+    expect(described_class.call(household: household, client: client, now: now).markers).to eq(1)
+
+    # fog upgraded: the same deploy now has an id, and an update has run since.
+    stub_tools(apps: [ { "name" => "glass", "currentRev" => 3, "lastDeployId" => 41 } ],
+      detail: { "deploys" => [ { "id" => 41, "rev" => 3, "status" => "failed", "actor" => "update", "startedAt" => (now - 300).iso8601 },
+                               { "id" => 40, "rev" => 3, "status" => "succeeded", "actor" => "admin", "startedAt" => (now - 9_000).iso8601, "finishedAt" => finished.iso8601 } ] })
+    expect(described_class.call(household: household, client: client, now: now + 60).markers).to eq(1)
+    app = App.unscoped.find_by(household_id: household.id, slug: "glass")
+    expect(Telemetry::Marker.where(app_id: app.telemetry_id).order(:ts).map(&:kind)).to eq(%w[deploy incident])
+  end
+
   it "keeps the line the newest deploy failed on, and fog's diagnosis of it" do
     log = "#12 2.1 bin/rails db:prepare\npure virtual method called\nterminate called without an active exception\n" \
           "Aborted (core dumped)\nrelease phase failed: exit status 134\n"
