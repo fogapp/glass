@@ -173,9 +173,44 @@ door from `require "fog_client/signin/gate"` and
 verdict for each; fog's `internal/signin` tests check the same file with
 go-jose, so the two implementations cannot drift apart silently.
 
+## When the database is away
+
+fog's Postgres goes away for a moment now and then: a restart, a major
+upgrade, a host reboot. fog notices and counts the errors apps report during
+it against the outage (`clients/flare/README.md`, "Postgres outages").
+`FogClient::DatabaseOutage` is the app's half, for the people and jobs on the
+other end.
+
+```ruby
+# config/initializers/fog_database_outage.rb
+require "fog_client/database_outage"
+FogClient::DatabaseOutage.install(Rails.application)
+
+class ApplicationJob < ActiveJob::Base
+  retry_on StandardError, wait: :polynomially_longer, attempts: 3
+  include FogClient::DatabaseOutage::Job # after any blanket retry_on
+end
+```
+
+- **A request** that can't reach the database answers `503` with
+  `Retry-After: 10`, not `500`. A client that asked for JSON gets
+  `{"error", "errors", "status"}`. A browser gets a short page that reloads
+  itself after a GET.
+- **The error is still reported**, as Rails would have reported it, so fog
+  decides whether it was an outage. With `consider_all_requests_local` (a
+  developer's machine) Rails' own error page shows instead.
+- **A job** that lost the database tries again every 15 seconds for about
+  five minutes, counted apart from its other attempts. Only the last failure
+  is reported.
+- **A refusal is not an outage.** A pool with no connection to spare
+  (`ConnectionTimeoutError`) is answered and reported as before.
+
+`rbi/fog_client_database_outage.rbi` is its typed surface; copy it to
+`sorbet/rbi/shims/` with the sign-in one.
+
 ## Tests
 
-`cd clients/fog-client && rake test` — stdlib only, no gems to install.
+`cd clients/fog-client && rake test` — stdlib only, no gems to install (the database outage tests use Active Record and Active Job when they're installed, and skip otherwise).
 
 Vendored into apps via `scripts/sync-fog-client` (same discipline as the
 flare gem — Docker builds need zero credentials and zero network). With no

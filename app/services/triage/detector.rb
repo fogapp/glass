@@ -40,6 +40,13 @@ module Triage
     sig { overridable.params(subject: Subject).returns(T.nilable([ String, String ])) }
     def occurrences(subject) = nil
 
+    # The stretches of time a finding is about, when it is about stretches
+    # rather than rows — an app quiet from one moment to another — for
+    # Scan to hold against the disturbances that stop the apps being heard.
+    # nil for a finding that is not.
+    sig { overridable.params(finding: Finding).returns(T.nilable(T::Array[[ Time, Time ]])) }
+    def stretches(finding) = nil
+
     private
 
     sig { returns(Scan) }

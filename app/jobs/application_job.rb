@@ -13,6 +13,10 @@ class ApplicationJob < ActiveJob::Base
 
   retry_on StandardError, wait: :polynomially_longer, attempts: 3
   retry_on ActiveRecord::Deadlocked
+
+  # A job that lost the database (fog's Postgres restarting) retries every
+  # 15s for about five minutes, apart from any other attempts.
+  include FogClient::DatabaseOutage::Job
   discard_on ActiveJob::DeserializationError
   # A validation failure is a verdict, not a blip — the same write against
   # the same record fails the same way, so retrying re-runs the job's full

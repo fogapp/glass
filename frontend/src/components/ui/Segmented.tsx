@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { Hint } from "@/fog-ui/fog/hint";
 import { cn } from "@/lib/cn";
 
 export interface SegmentDescriptor<K extends string> {
@@ -5,6 +7,8 @@ export interface SegmentDescriptor<K extends string> {
   label: string;
   /** Spoken/hover form when the visible label is terse. */
   title?: string;
+  /** Drawn in place of the label, which then names the segment and is its hint. */
+  icon?: ReactNode;
 }
 
 /**
@@ -55,18 +59,19 @@ export function Segmented<K extends string>({
     >
       {segments.map((segment, index) => {
         const selected = segment.key === value;
-        return (
+        const button = (
           <button
             key={segment.key}
             type="button"
             role="radio"
             aria-checked={selected}
-            title={segment.title}
+            aria-label={segment.icon ? segment.label : undefined}
+            title={segment.icon ? undefined : segment.title}
             tabIndex={selected ? 0 : -1}
             disabled={disabled}
             onClick={() => onChange(segment.key)}
             className={cn(
-              "shrink-0 whitespace-nowrap transition-colors",
+              "inline-flex shrink-0 items-center whitespace-nowrap transition-colors",
               SIZES[size],
               index > 0 && "border-l border-border",
               selected
@@ -75,8 +80,15 @@ export function Segmented<K extends string>({
               disabled && "cursor-not-allowed",
             )}
           >
-            {segment.label}
+            {segment.icon ?? segment.label}
           </button>
+        );
+        return segment.icon ? (
+          <Hint key={segment.key} text={segment.title ?? segment.label}>
+            {button}
+          </Hint>
+        ) : (
+          button
         );
       })}
     </div>

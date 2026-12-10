@@ -20,6 +20,7 @@ export const TRIAGE_KIND_LABELS: Record<TriageKind, string> = {
   deploy: "Deploy failed",
   client: "Old agent",
   shared: "Elsewhere too",
+  disturbance: "Outage",
 };
 
 export const SEVERITY_LABELS: Record<TriageSeverity, string> = { critical: "Critical", warning: "Warning", notice: "Notice" };

@@ -12,9 +12,11 @@ import type { App, QueryAnswer, TableResult, TimeseriesResult } from "@/types";
 
 export type LensKey = "traffic" | "resources" | "jobs" | "visitors";
 
-interface Figure {
+export interface Figure {
   label: string;
   value: string;
+  /** The number `value` says, for a table to sort by; null when there is none. */
+  amount: number | null;
   tone?: "negative" | "warning";
 }
 
@@ -97,9 +99,9 @@ export const TRAFFIC = {
       const runs = rowOf(read<TableResult>("runsByApp"), app) ?? {};
       return {
         figures: [
-          { label: "runs", value: formatCount(optionalNum(runs.count) ?? 0) },
-          { label: "p95 active", value: formatMs(optionalNum(runs["p95(active)"])) },
-          { label: "spent", value: formatUsd(optionalNum(runs["sum(cost)"])) },
+          figure("runs", optionalNum(runs.count) ?? 0, formatCount),
+          figure("p95 active", optionalNum(runs["p95(active)"]), formatMs),
+          figure("spent", optionalNum(runs["sum(cost)"]), formatUsd),
           errorsFigure(optionalNum(runs.error_rate)),
         ],
         primary: { label: "runs", values: seriesOf(read<TimeseriesResult>("runs"), app) },
@@ -109,8 +111,8 @@ export const TRAFFIC = {
     const row = rowOf(read<TableResult>("byApp"), app);
     return {
       figures: [
-        { label: "req/s", value: formatRate(optionalNum(row?.rate) ?? 0) },
-        { label: "p95", value: formatMs(optionalNum(row?.["p95(duration)"])) },
+        figure("req/s", optionalNum(row?.rate) ?? 0, formatRate),
+        figure("p95", optionalNum(row?.["p95(duration)"]), formatMs),
         errorsFigure(optionalNum(row?.error_rate) ?? 0),
       ],
       primary: { label: "requests per second", values: seriesOf(read<TimeseriesResult>("throughput"), app) },
@@ -141,19 +143,20 @@ export const RESOURCES: Lens = {
     nodeRssTrend: metric(scope, "timeseries", "node.memory.rss_bytes", "max"),
   }),
   tile: (app, read) => {
-    const figure = (answer: string, key: string) => optionalNum(rowOf(read<TableResult>(answer), app)?.[key]);
-    const cpu = figure("cpu", "avg");
-    const container = figure("memory", "max");
-    const rss = figure("rubyRss", "max") ?? figure("nodeRss", "max");
-    const uptime = figure("uptime", "avg");
+    const reading = (answer: string, key: string) => optionalNum(rowOf(read<TableResult>(answer), app)?.[key]);
+    const cpu = reading("cpu", "avg");
+    const container = reading("memory", "max");
+    const rss = reading("rubyRss", "max") ?? reading("nodeRss", "max");
+    const netIn = reading("netIn", "avg");
+    const uptime = reading("uptime", "avg");
     if (cpu === null && container === null && rss === null) return null;
     return {
       figures: [
         // Fog's percent is of one core, as the Container tab shows it: past 100 is more than one.
-        { label: "cpu", value: cpu === null ? "—" : `${cpu.toFixed(1)}%` },
-        { label: container === null ? "rss" : "memory", value: formatBytes(container ?? rss) },
-        { label: "net in", value: figure("netIn", "avg") === null ? "—" : `${formatBytes(figure("netIn", "avg"))}/s` },
-        { label: "uptime", value: formatPercent(uptime, 2), tone: uptime !== null && uptime < 0.99 ? "warning" : undefined },
+        figure("cpu", cpu, (value) => (value === null ? "—" : `${value.toFixed(1)}%`)),
+        figure(container === null ? "rss" : "memory", container ?? rss, formatBytes),
+        figure("net in", netIn, (value) => (value === null ? "—" : `${formatBytes(value)}/s`)),
+        figure("uptime", uptime, (value) => formatPercent(value, 2), uptime !== null && uptime < 0.99 ? "warning" : undefined),
       ],
       primary: { label: "container CPU", values: seriesOf(read<TimeseriesResult>("cpuTrend"), app) },
       secondary: {
@@ -180,9 +183,9 @@ export const JOBS: Lens = {
     if (!row) return null;
     return {
       figures: [
-        { label: "jobs", value: formatCount(optionalNum(row.count)) },
-        { label: "p95", value: formatMs(optionalNum(row["p95(duration)"])) },
-        { label: "p95 wait", value: formatMs(optionalNum(row["p95(queue_ms)"])) },
+        figure("jobs", optionalNum(row.count), formatCount),
+        figure("p95", optionalNum(row["p95(duration)"]), formatMs),
+        figure("p95 wait", optionalNum(row["p95(queue_ms)"]), formatMs),
         errorsFigure(optionalNum(row.error_rate) ?? 0),
       ],
       primary: { label: "jobs", values: seriesOf(read<TimeseriesResult>("count"), app) },
@@ -212,11 +215,11 @@ export const VISITORS: Lens = {
     const lcp = optionalNum(rowOf(read<TableResult>("lcp"), app)?.["p75(lcp)"]);
     return {
       figures: [
-        { label: "visitors", value: formatCount(optionalNum(row?.["uniq(visitor)"])) },
-        { label: "pageviews", value: formatCount(optionalNum(row?.["sum(pageviews)"])) },
+        figure("visitors", optionalNum(row?.["uniq(visitor)"]), formatCount),
+        figure("pageviews", optionalNum(row?.["sum(pageviews)"]), formatCount),
         // Web Vitals' own thresholds: 2.5s is good, past 4s is poor.
-        { label: "p75 LCP", value: formatMs(lcp), tone: lcp === null ? undefined : lcp > 4000 ? "negative" : lcp > 2500 ? "warning" : undefined },
-        { label: "bounced", value: formatPercent(bounced / visits) },
+        figure("p75 LCP", lcp, formatMs, lcp === null ? undefined : lcp > 4000 ? "negative" : lcp > 2500 ? "warning" : undefined),
+        figure("bounced", bounced / visits, formatPercent),
       ],
       primary: { label: "visits", values: seriesOf(read<TimeseriesResult>("visitTrend"), app) },
       secondary: { label: "p75 LCP", values: seriesOf(read<TimeseriesResult>("lcpTrend"), app) },
@@ -231,6 +234,11 @@ export function lensFor(key: string | null): Lens {
   return LENSES.find((lens) => lens.key === key) ?? TRAFFIC;
 }
 
+/** A figure said once: the number a table sorts by, and the words a tile shows for it. */
+function figure<N extends number | null>(label: string, amount: N, format: (amount: N) => string, tone?: Figure["tone"]): Figure {
+  return { label, value: format(amount), amount, ...(tone ? { tone } : {}) };
+}
+
 function errorsFigure(rate: number | null): Figure {
-  return { label: "errors", value: formatPercent(rate), tone: rate !== null && rate > 0.02 ? "negative" : undefined };
+  return figure("errors", rate, formatPercent, rate !== null && rate > 0.02 ? "negative" : undefined);
 }

@@ -1,34 +1,46 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Rocket } from "lucide-react";
+import { ArrowRight, LayoutGrid, Rocket, Rows3 } from "lucide-react";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { AppDot, appColor } from "@/components/scope/AppDot";
 import { TabList, TabPanel, Tabs } from "@/components/ui/Tabs";
+import { Segmented } from "@/components/ui/Segmented";
 import { Failures } from "@/components/ui/Failures";
 import { useGlassBatch, type GlassBatch } from "@/lib/glassQuery";
 import { useScope } from "@/lib/scope";
+import { useUrlEnum } from "@/hooks/useSearchParamState";
 import { useScopedNavigate } from "@/lib/scopeHref";
 import { shortSha } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { LENSES, TRAFFIC, lensFor, type Lens, type LensKey, type Tile } from "@/pages/overview/lenses";
+import { AppTable } from "@/pages/overview/AppTable";
 import type { App, Marker } from "@/types";
 
+const VIEWS = [
+  { key: "tiles", label: "Tiles", icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden /> },
+  { key: "table", label: "Table", icon: <Rows3 className="h-3.5 w-3.5" aria-hidden /> },
+] as const;
+const VIEW_KEYS = VIEWS.map((view) => view.key);
+
 /**
- * The Overview's tile per app, through the lens its tabs pick (`?lens=`, so
- * a slice can be pasted to someone). Traffic reads the Overview's own
- * batch, which opens with its queries; any other lens asks for its own only
- * while it is showing.
+ * The Overview's apps, through the lens its tabs pick (`?lens=`, so a slice
+ * can be pasted to someone), as a tile each or as the rows of a table
+ * (`?view=table`). Traffic reads the Overview's own batch, which opens with
+ * its queries; any other lens asks for its own only while it is showing.
  */
 export function AppGrid({ apps, loadFailed, traffic, markers }: { apps: App[] | undefined; loadFailed: boolean; traffic: GlassBatch; markers: Marker[] }) {
   const scope = useScope();
   const navigate = useScopedNavigate();
   const [params, setParams] = useSearchParams();
   const lens = lensFor(params.get("lens"));
+  const [view, setView] = useUrlEnum("view", VIEW_KEYS, "tiles");
   const own = lens.key !== TRAFFIC.key;
 
   const sliced = useGlassBatch(own ? lens.specs(scope) : {}, { live: scope.live, enabled: own });
   const { answer } = own ? sliced : traffic;
 
   const visibleApps = (apps ?? []).filter((app) => !scope.app || app.slug === scope.app);
+
+  const deploysOf = (app: App) => markers.filter((marker) => marker.app === app.slug && marker.kind === "deploy").length;
 
   function choose(key: LensKey) {
     setParams(
@@ -46,8 +58,11 @@ export function AppGrid({ apps, loadFailed, traffic, markers }: { apps: App[] | 
     <Tabs active={lens.key} onChange={choose} className="contents">
       <section>
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Apps</h2>
-        <div className="mb-3 border-b border-border">
-          <TabList tabs={LENSES} active={lens.key} label="What the app tiles show" />
+        <div className="mb-3 flex items-center gap-3 border-b border-border">
+          <div className="min-w-0 flex-1 self-end">
+            <TabList tabs={LENSES} active={lens.key} label="What the app tiles show" />
+          </div>
+          <Segmented segments={VIEWS} value={view} onChange={setView} label="Show the apps as" />
         </div>
         <TabPanel value={lens.key}>
           {own ? <Failures messages={sliced.failures} /> : null}
@@ -61,18 +76,23 @@ export function AppGrid({ apps, loadFailed, traffic, markers }: { apps: App[] | 
               to get its ingest key.
             </div>
           ) : null}
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {visibleApps.map((app) => (
-              <AppTile
-                key={app.slug}
-                app={app}
+          {view === "table" ? (
+            visibleApps.length > 0 ? (
+              <AppTable
+                // A lens brings its own columns: the sort belongs to the one it was made in.
+                key={lens.key}
                 lens={lens}
-                tile={lens.tile(app, answer)}
-                deploys={markers.filter((marker) => marker.app === app.slug && marker.kind === "deploy").length}
-                onOpen={() => navigate(lens.href(app))}
+                rows={visibleApps.map((app) => ({ app, tile: lens.tile(app, answer), deploys: deploysOf(app) }))}
+                onOpen={(app) => navigate(lens.href(app))}
               />
-            ))}
-          </div>
+            ) : null
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {visibleApps.map((app) => (
+                <AppTile key={app.slug} app={app} lens={lens} tile={lens.tile(app, answer)} deploys={deploysOf(app)} onOpen={() => navigate(lens.href(app))} />
+              ))}
+            </div>
+          )}
         </TabPanel>
       </section>
     </Tabs>

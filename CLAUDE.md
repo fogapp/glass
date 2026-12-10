@@ -116,6 +116,24 @@ it matching is word for word. The model is chosen in Settings › Triage.
 reports a digest of its own source (`runtime.agent_digest`), compared with
 `ClientSource`'s digest of the copy Glass carries.
 
+Errors that something under the apps caused are said once, as that
+thing. A `Triage::Disturbance` is a stretch when it was broken, read off
+markers like a `Silence` (no table of outages): today fog's shared Postgres
+going away, which fog's watcher records and `Fog::Outages` marks
+fleet-wide (`fog_postgres_outages`). `Scan#found` measures each finding
+whose words its cause makes every app say (the same lost-connection
+matcher as fog's Flare, never a refusal) against the disturbances in
+range: one with next to none of its rows outside is explained, and out of
+the list, `find` and Devop's view alike. A finding about stretches of time
+(`Detector#stretches`: `reporting`'s silences) is held against causes that
+stop the apps being heard — Glass's own store is that Postgres — and is
+explained when each silence began inside one and ended within `RECOVERY`
+of it; one that did not come back is the app's, and an outlier of it.
+`disturbances` says the outage — a notice when it is like the ones before
+it, loud when it is still going, far longer than typical, one of several
+in a week, or apps went on failing or stayed quiet after it. A new cause is a `Disturbance::Cause`, the errors it explains,
+and where its stretches are read from.
+
 An app that goes quiet is the `reporting` detector's, and "silent" is never
 the whole answer: a `Triage::Silence` is read off the processes' own
 heartbeats (no table of outages), and the finding says how the app ended

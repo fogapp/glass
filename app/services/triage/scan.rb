@@ -11,6 +11,30 @@ module Triage
 
     Row = T.type_alias { T::Hash[String, T.untyped] }
 
+    # A finding held against a disturbance: its rows that fell inside one of
+    # the kind that causes them, or its stretches of quiet that began inside
+    # one — `inside` did, `outside` did not (or outlasted it). Explained —
+    # out of the list, said by the disturbance instead — when no more than
+    # `allowance` did not.
+    class Explained < T::Struct
+      extend T::Sig
+
+      const :finding, Finding
+      const :disturbance, Disturbance
+      const :inside, Float
+      const :outside, Float
+      # How many outside still leave it explained: a few stragglers of rows,
+      # but no stretch that outlasted its disturbance.
+      const :allowance, Float
+
+      sig { returns(T::Boolean) }
+      def explained? = outside <= allowance
+    end
+
+    # This many of a finding's rows outside every disturbance still leave it
+    # explained: the stragglers of a reconnect, a job finishing late.
+    MAX_UNEXPLAINED = 2
+
     sig { returns(Household) }
     attr_reader :household
 
@@ -42,20 +66,35 @@ module Triage
       @stalls = T.let(nil, T.nilable(Stalls))
       @found = T.let({}, T::Hash[T.class_of(Detector), T::Array[Finding]])
       @fleet = T.let(nil, T.nilable(Scan))
+      @disturbances = T.let(nil, T.nilable(T::Array[Disturbance]))
+      @explained = T.let([], T::Array[Explained])
     end
 
     # What a detector finds in this pass, worked out once: the list reads
-    # it, and so does Detectors::Shared, which compares every app's.
+    # it, and so does Detectors::Shared, which compares every app's. A
+    # finding a disturbance explains is not among them (`explained` has it).
     sig { params(detector: T.class_of(Detector)).returns(T::Array[Finding]) }
     def found(detector)
       @found[detector] ||= begin
         reader = detector.new(self)
-        reader.findings.map do |finding|
+        signed = reader.findings.map do |finding|
           signature = finding.signature || reader.signature(finding)
           signature ? finding.signed(signature) : finding
         end
+        signed.reject { |finding| explain(reader, finding)&.explained? }
       end
     end
+
+    # The disturbances read for this pass: HISTORY's worth up to the end of
+    # the range, oldest first — the ones before it are what Detectors::
+    # Disturbances compares with.
+    sig { returns(T::Array[Disturbance]) }
+    def disturbances = @disturbances ||= Disturbance.until(context, to: window.to)
+
+    # The findings `found` measured against a disturbance so far — those it
+    # explained and those with too many rows outside it.
+    sig { returns(T::Array[Explained]) }
+    attr_reader :explained
 
     # The pass over the whole fleet this one is part of: itself when it is
     # one, else a scan of every app the asker may read over the same range,
@@ -175,6 +214,63 @@ module Triage
     # rather than the busiest that fit under the limit.
     sig { params(narrow: T.nilable(String)).returns(T::Boolean) }
     def work_complete?(narrow: nil) = work(narrow: narrow).size < Query::Request::MAX_LIMIT
+
+    # How a finding's rows lie against the disturbances in range whose cause
+    # makes errors said its way: nil when none does, or the finding is not
+    # a set of rows (Detector#occurrences).
+    sig { params(reader: Detector, finding: Finding).returns(T.nilable(Explained)) }
+    def explain(reader, finding)
+      stretches = reader.stretches(finding)
+      return explain_stretches(finding, stretches) if stretches
+
+      text = [ finding.subject.name, finding.figures["top_error"] ].grep(String).join("\n")
+      causes = disturbances.select { |disturbance| disturbance.overlaps?(window.from, window.to) && disturbance.cause.explains?(text) }
+      return nil if causes.empty?
+
+      source, filter = reader.occurrences(finding.subject)
+      return nil if source.nil? || filter.nil?
+
+      total = count_of(source, filter, [ window.from, window.to ])
+      inside = causes.to_h do |disturbance|
+        first, last = disturbance.reach(window.to)
+        stretch = [ [ first, window.from ].max, [ last, window.to ].min ]
+        [ disturbance, stretch.first < stretch.last ? count_of(source, filter, stretch) : 0.0 ]
+      end
+      within = [ inside.values.sum, total ].min.to_f
+      most = inside.max_by(&:last)
+      return nil if most.nil? || !within.positive?
+
+      measured = Explained.new(finding: finding, disturbance: most.first, inside: within, outside: total - within,
+        allowance: MAX_UNEXPLAINED.to_f)
+      @explained << measured
+      measured
+    end
+    private :explain
+
+    # How a finding's stretches of quiet lie against the disturbances that
+    # stop the apps being heard: explained when each began inside one and
+    # ended soon after it; still going past one it began in, when any did
+    # not end in time — an app that did not come back. nil when one began
+    # outside them all: that silence is the app's own.
+    sig { params(finding: Finding, stretches: T::Array[[ Time, Time ]]).returns(T.nilable(Explained)) }
+    def explain_stretches(finding, stretches)
+      quieting = disturbances.select { |disturbance| disturbance.cause.quiets? && disturbance.overlaps?(window.from, window.to) }
+      holders = stretches.map { |from, _| quieting.find { |disturbance| disturbance.silenced?(from, window.to) } }
+      return nil if stretches.empty? || holders.any?(&:nil?)
+
+      late = stretches.zip(holders).count { |(_, to), holder| !T.must(holder).recovered?(to, window.to) }
+      measured = Explained.new(finding: finding, disturbance: T.must(holders.compact.tally.max_by(&:last)).first,
+        inside: (stretches.size - late).to_f, outside: late.to_f, allowance: 0.0)
+      @explained << measured
+      measured
+    end
+    private :explain_stretches
+
+    sig { params(source: String, filter: String, between: [ Time, Time ]).returns(Float) }
+    def count_of(source, filter, between)
+      table(source: source, group_by: [], compute: %w[count], filter: filter, between: between).first&.fetch("count", nil).to_f
+    end
+    private :count_of
 
     sig { params(params: Row).returns(T::Array[Row]) }
     def rows(params)

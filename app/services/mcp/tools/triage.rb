@@ -11,7 +11,9 @@ module Mcp
         "database connections, where an app's time goes, N+1 queries, jobs waiting in their queue, error logs that " \
         "repeat, monitors alerting, pages with poor web vitals, failing model calls, agents that stopped reporting, " \
         "deploys that failed, apps running an older copy of Glass's agent — and, read across all of those, one problem " \
-        "in several apps, or one Devop already fixed in another app (kind `shared`). " \
+        "in several apps, or one Devop already fixed in another app (kind `shared`). Errors every app reports because the " \
+        "shared Postgres went away are left out and said once as the outage (kind `disturbance`), a notice unless it was " \
+        "unlike the ones before it. " \
         "Each finding is compared with the window before the range. Findings a person dismissed in the console are " \
         "left out until they get worse, and ones they ignored are left out for good. Without `id` it lists findings — each with an " \
         "`id`, a severity, a title and a one-line summary. With `id` it answers that finding as a Markdown brief: " \

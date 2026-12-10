@@ -123,6 +123,25 @@ RSpec.describe Triage::Detectors::Shared do
     expect(shared).to be_empty
   end
 
+  describe "requests failing in two apps" do
+    def failing(app, name, error)
+      write_batch(app, Array.new(8) { |index| wire_txn(at: now - (index + 1) * 5.minutes, name: name, status: "error", http: 502, error: error) })
+    end
+
+    it "is one problem when both fail with the same error" do
+      failing(hook, "OrdersController#create", "Faraday::TimeoutError")
+      failing(hub, "ItemsController#index", "Faraday::TimeoutError")
+      expect(shared.sole.subject.name).to eq("error: Faraday::TimeoutError")
+    end
+
+    it "is none when each only answered 5xx: the status the Go client names is the endpoint's own" do
+      failing(hook, "GET /app/v1/search/{app}", "http 502")
+      failing(hub, "/v1/", "http 502")
+      expect(shared).to be_empty
+      expect(Triage.scan(household, window: window, kind: Triage::Kind::Failing).map { |finding| finding.subject.app }).to contain_exactly("hook", "hub")
+    end
+  end
+
   describe "deploys that failed on the same line" do
     def deploy(app, rev, status, at:, failure: nil)
       attrs = { fog: "deploy", rev: rev, status: status, failure: failure }.compact

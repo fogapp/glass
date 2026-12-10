@@ -42,7 +42,7 @@ export type TelemetryTable = (typeof TELEMETRY_TABLES)[number];
 export const MCP_TOOLS = ["whoami", "list_apps", "describe_data", "query", "field_values", "slow_endpoints", "top_functions", "get_trace", "tail_logs", "list_incidents", "list_monitors", "list_markers", "list_processes", "model_usage", "get_session", "triage"] as const;
 export type McpTool = (typeof MCP_TOOLS)[number];
 
-export const TRIAGE_KINDS = ["incident", "stuck", "failing", "regression", "stall", "reporting", "hotspot", "n_plus_one", "queue", "log_errors", "model_errors", "vitals", "deploy", "client", "shared"] as const;
+export const TRIAGE_KINDS = ["incident", "stuck", "failing", "regression", "stall", "reporting", "hotspot", "n_plus_one", "queue", "log_errors", "model_errors", "vitals", "deploy", "client", "shared", "disturbance"] as const;
 export type TriageKind = (typeof TRIAGE_KINDS)[number];
 
 export const TRIAGE_SEVERITIES = ["critical", "warning", "notice"] as const;

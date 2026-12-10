@@ -11,6 +11,9 @@ module Triage
       # This many errors matter at any rate: a busy endpoint failing 1% of
       # the time is still a person seeing an error page every few minutes.
       ENOUGH_ERRORS = 25
+      # What the Go client's middleware records for a 5xx it has no error
+      # for (clients/go/http.go).
+      OWN_STATUS = /\Ahttp \d{3}\z/
 
       sig { override.returns(Kind) }
       def self.kind = Kind::Failing
@@ -72,10 +75,15 @@ module Triage
       # The error it fails with, not the endpoint: two apps' endpoints are
       # their own, but the same timeout or the same exception from a shared
       # library is one problem.
+      #
+      # A request that answered 5xx without an error of its own is the
+      # endpoint's answer, not an error: the Go client names it by its status
+      # ("http 502") where the gem and the Node client name nothing, and two
+      # apps answering 502 are two endpoints, so it has no signature either.
       sig { override.params(finding: Finding).returns(T.nilable(Signature)) }
       def signature(finding)
         top = finding.figures["top_error"]
-        top.is_a?(String) ? Signature.of(Signature::Family::Error, top) : nil
+        top.is_a?(String) && !top.match?(OWN_STATUS) ? Signature.of(Signature::Family::Error, top) : nil
       end
 
       sig { override.params(subject: Subject).returns(T.nilable([ String, String ])) }

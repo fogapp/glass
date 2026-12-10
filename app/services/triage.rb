@@ -8,7 +8,9 @@
 # monitors alerting, the pages that feel slow, the model calls that fail,
 # the apps that went quiet — and why; the deploys that failed, the apps
 # running an old agent; and, read across all of those, the problems more
-# than one app has, or that Devop already fixed in another.
+# than one app has, or that Devop already fixed in another. Errors a
+# disturbance made every app say — fog's Postgres going away — are said once,
+# as the disturbance, and loudly only when it was not like the others.
 #
 # A finding is something to fix. Each detector holds itself to that: a
 # number that is merely different, or small, or better than before is not
@@ -45,6 +47,9 @@ module Triage
       # One problem in several apps, or one Devop fixed in another: read
       # off the other kinds' findings (Detectors::Shared).
       Shared = new("shared")
+      # Something the apps stand on broke, and the errors it made them say
+      # are said once, as it (Detectors::Disturbances).
+      Disturbance = new("disturbance")
     end
   end
 
@@ -180,7 +185,7 @@ module Triage
   DETECTORS = T.let([
     Detectors::Incidents, Detectors::Stuck, Detectors::Failing, Detectors::Regression, Detectors::Stall, Detectors::Reporting,
     Detectors::Hotspot, Detectors::NPlusOne, Detectors::QueueWait, Detectors::LogErrors, Detectors::ModelErrors, Detectors::Vitals,
-    Detectors::Deploys, Detectors::Client, Detectors::Shared
+    Detectors::Deploys, Detectors::Client, Detectors::Shared, Detectors::Disturbances
   ].freeze, T::Array[T.class_of(Detector)])
 
   MAX_FINDINGS = 40

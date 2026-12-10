@@ -78,6 +78,22 @@ module Triage
         explain(finding, silence, subject.name == OUTAGE ? past : [])
       end
 
+      # A stop, from the last report to now; a time it went quiet and came
+      # back, each such time in range. Shedding is not a stretch: the
+      # agents count what they dropped, not when.
+      sig { override.params(finding: Finding).returns(T.nilable(T::Array[[ Time, Time ]])) }
+      def stretches(finding)
+        subject = finding.subject
+        case subject.name
+        when STOPPED
+          last = finding.figures["last_seen_at"]
+          last.is_a?(Numeric) ? [ [ Time.at(last).utc, window.to ] ] : nil
+        when OUTAGE
+          members = processes.select { |process| scan.context.slug(process.app_id) == subject.app }
+          Silence.among(members).select { |silence| in_range?(silence) }.map { |silence| [ silence.from.to_time.utc, T.must(silence.to).to_time.utc ] }
+        end
+      end
+
       private
 
       sig { returns(T::Array[Telemetry::AgentProcess]) }
