@@ -12,4 +12,11 @@ module FogClient
 
   sig { returns(T::Boolean) }
   def self.available?; end
+
+  # Array of Integration structs, or nil when fog could not be asked —
+  # AppConnectionSerializer reads them.
+  sig do
+    params(person: T.nilable(String), open_timeout: T.nilable(Integer), read_timeout: T.nilable(Integer)).returns(T.untyped)
+  end
+  def self.integrations(person: nil, open_timeout: nil, read_timeout: nil); end
 end

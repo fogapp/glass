@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useApps } from "@/hooks/useApps";
+import { NotReporting } from "@/components/settings/NotReporting";
 import { api } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useDraft } from "@/hooks/useDraft";
@@ -42,6 +43,7 @@ export function AppsAndKeys() {
 
   return (
     <div className="space-y-8">
+      <NotReporting />
       <ResourceSection
         title="Apps"
         description="Each app reports with its own key. An app needs GLASS_URL and GLASS_API_KEY, and nothing else."

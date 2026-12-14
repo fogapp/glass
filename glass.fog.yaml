@@ -7,6 +7,9 @@
 # fog network — which is all an app needs to know to report.
 name: glass
 spec:
+  # Keeps the fog going rather than being opened for its own sake: filed
+  # under its own heading in the sidebar and on Home (fog v0.15.23).
+  folder: Infrastructure
   source:
     type: git
     repo: https://github.com/fogapp/glass.git

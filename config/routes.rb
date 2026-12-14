@@ -59,6 +59,8 @@ Rails.application.routes.draw do
       resources :api_tokens, only: %i[index create destroy]
 
       # The things that report, and the keys they report with.
+      # The other fog apps Glass can be connected to, either way round.
+      resources :app_connections, only: :index
       resources :apps, only: %i[index show create update destroy] do
         resources :ingest_keys, only: %i[index create destroy]
       end

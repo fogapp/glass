@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/Form";
 import { useAuth } from "@/hooks/useAuth";
 import { useFormMutation } from "@/hooks/useFormMutation";
+import { appConnectionsQuery, connectLink, connectionWith } from "@/lib/appConnections";
 import { formatAgo } from "@/lib/format";
 import type { DevopHandover as Handover, DevopSubmission } from "@/types";
 
@@ -78,7 +79,7 @@ export function DevopPanel({
             </button>
           </p>
         ) : !status.data.connected ? (
-          <p className="text-muted">Devop isn't connected. Connect it on Glass's Integrations tab in fog, and a {noun} like this one can be handed over from here.</p>
+          <ConnectDevop noun={noun} />
         ) : (
           <>
             {standing || watched ? (
@@ -198,5 +199,22 @@ function Outside({ href, children }: { href: string | null; children: ReactNode 
     <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
       {children} <ExternalLink className="h-3 w-3" aria-hidden />
     </a>
+  );
+}
+
+/** Devop isn't connected: a link for fog's operator, which comes back to this very page; the way there for anyone else. */
+function ConnectDevop({ noun }: { noun: string }) {
+  const connections = useQuery(appConnectionsQuery());
+  const link = connectLink(connectionWith(connections.data, "devop"));
+  return link ? (
+    <p className="text-muted">
+      Devop isn't connected.{" "}
+      <a className="text-primary hover:underline" href={link}>
+        Connect it
+      </a>
+      , and a {noun} like this one can be handed over from here.
+    </p>
+  ) : (
+    <p className="text-muted">Devop isn't connected. Connect it on Glass's Integrations tab in fog, and a {noun} like this one can be handed over from here.</p>
   );
 }

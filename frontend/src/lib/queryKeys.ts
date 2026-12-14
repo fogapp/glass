@@ -37,6 +37,9 @@ export const keys = {
     all: ["activity"] as const,
     list: (severity: string, page: number) => [...keys.activity.all, "list", { severity, page }] as const,
   },
+  appConnections: {
+    all: ["appConnections"] as const,
+  },
   apps: {
     all: ["apps"] as const,
     list: () => [...keys.apps.all, "list"] as const,

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 /**
@@ -26,17 +26,27 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
 }
 
-export function Button({ variant = "primary", size = "md", className, ...props }: ButtonProps) {
-  return (
-    <button
-      className={cn(
-        "inline-flex items-center justify-center rounded-[var(--radius-control)] font-medium",
-        "transition-colors disabled:pointer-events-none disabled:opacity-50",
-        VARIANTS[variant],
-        SIZES[size],
-        className,
-      )}
-      {...props}
-    />
+function buttonClasses(variant: ButtonVariant, size: ButtonSize, className: string | undefined) {
+  return cn(
+    "inline-flex items-center justify-center rounded-[var(--radius-control)] font-medium",
+    "transition-colors disabled:pointer-events-none disabled:opacity-50",
+    VARIANTS[variant],
+    SIZES[size],
+    className,
   );
+}
+
+export function Button({ variant = "primary", size = "md", className, ...props }: ButtonProps) {
+  return <button className={buttonClasses(variant, size, className)} {...props} />;
+}
+
+interface ButtonLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
+  href: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+}
+
+/** A link that leaves Glass and looks like a Button, in this tab: the page it opens brings the person back. */
+export function ButtonLink({ variant = "primary", size = "md", className, ...props }: ButtonLinkProps) {
+  return <a className={buttonClasses(variant, size, className)} {...props} />;
 }

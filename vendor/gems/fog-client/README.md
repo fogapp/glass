@@ -79,6 +79,22 @@ outside fog or when fog is unreachable.
 
 Both are uncached and take `open_timeout:` and `read_timeout:`.
 
+## Offering to connect
+
+`FogClient.integrations(person:)` lists the apps on the other end of a
+want with this one (fog:docs/integrations-contract.md, "From an app's own
+pages"): the apps it wants, then the apps that want it. Each is an
+`Integration(app, title, role, installed, state, incomplete, consent, restarts,
+problem, connect_url)`. When `connectable?`, link the person to
+`connect_url_returning_to(page)`: fog asks them to confirm, connects the
+two, waits for the redeploy and sends them back to `page`, which must be
+an https page of one of the two apps. Pass `person:` the address of
+whoever is looking and fog leaves the link out for anyone who isn't an
+operator. `restarts?` says connecting stops the app for a moment, so say
+so beside the button. `nil` when fog could not be asked, `[]` when it
+answered with nothing. Uncached, and takes `open_timeout:` and
+`read_timeout:`.
+
 ## Sign in with fog
 
 `FogClient::Signin` is the relying-party half of `fog-signin/1`
