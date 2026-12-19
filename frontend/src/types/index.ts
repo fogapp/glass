@@ -687,6 +687,8 @@ export interface Incident {
   monitor_id: string;
   opened_at: string;
   closed_at: string | null;
+  /** Why it closed: its monitor recovered, was turned off, or Devop resolved its issue. */
+  closed_reason: "recovered" | "monitor_disabled" | "resolved_in_devop" | null;
   peak_value: number | null;
   app: string | null;
   notified_at: string | null;

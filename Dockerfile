@@ -13,7 +13,7 @@ COPY frontend ./frontend
 RUN cd frontend && npm run build
 
 # ---- Stage 2: base runtime ---------------------------------------------------
-FROM ruby:3.4.12-slim-bookworm AS base
+FROM ruby:3.4.13-slim-bookworm AS base
 WORKDIR /rails
 
 ENV RAILS_ENV=production \

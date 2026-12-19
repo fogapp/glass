@@ -22,6 +22,6 @@ module MonitorSerializer
   sig { params(incident: Incident).returns(T::Hash[Symbol, T.untyped]) }
   def self.incident_json(incident)
     { id: incident.id, monitor_id: incident.monitor_id, opened_at: incident.opened_at, closed_at: incident.closed_at,
-      peak_value: incident.peak_value, app: incident.app_slug, notified_at: incident.notified_at }
+      peak_value: incident.peak_value, app: incident.app_slug, notified_at: incident.notified_at, closed_reason: incident.closed_reason }
   end
 end

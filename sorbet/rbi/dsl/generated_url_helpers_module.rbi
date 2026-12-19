@@ -22,6 +22,9 @@ module GeneratedUrlHelpersModule
   def api_v1_api_tokens_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def api_v1_app_connections_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def api_v1_app_ingest_key_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
@@ -170,6 +173,9 @@ module GeneratedUrlHelpersModule
 
   sig { params(args: T.untyped).returns(String) }
   def fog_integrations_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def fog_pages_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
   def fog_restore_url(*args); end

@@ -22,6 +22,9 @@ module GeneratedPathHelpersModule
   def api_v1_api_tokens_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def api_v1_app_connections_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def api_v1_app_ingest_key_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
@@ -170,6 +173,9 @@ module GeneratedPathHelpersModule
 
   sig { params(args: T.untyped).returns(String) }
   def fog_integrations_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
+  def fog_pages_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
   def fog_restore_path(*args); end

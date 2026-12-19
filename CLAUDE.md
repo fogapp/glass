@@ -202,6 +202,11 @@ something declares `read_only? = false` and the toolbox keeps it from
 read-scoped tokens and guests. The tool names are generated into the
 console (`MCP_TOOLS`), and Settings › API tokens must describe each.
 
+A link to one of Glass's pages, pasted into another app, is read through
+fog-pages/1: `FogPagesController` (`POST /fog/pages`) and its readers in
+`Fog::Pages` (a finding's brief, an app's findings, a monitor), the same
+words the MCP tools say.
+
 ## Handing an error to Devop
 
 A log line opens beside the list (`pages/logLine/LogSheet`, `?line=app@ts~mark`)
@@ -229,6 +234,14 @@ keeps: the panel shows that issue and its link, and offers the finding
 only when Devop has none open (not read yet, dismissed here — Devop never
 reads those — or resolved there). What is sent is the brief and the facts,
 worked up over the range the person is looking at.
+
+An incident closes when its condition stops holding (`Monitors::Evaluator`),
+when its monitor is turned off (`MonitorRule#close_incident`), or when Devop
+resolves the issue it keeps for the alerting-monitor finding:
+`CloseResolvedIncidentsJob` asks Devop under the same `triage:` key, since
+Devop's read-only token changes nothing here (`Monitors::Close`). Each says
+why in `incidents.closed_reason`. A monitor closed that way starts again from
+ok, so a condition that still holds opens a new incident.
 
 ## Sorbet, enums, controllers, serializers
 

@@ -130,7 +130,7 @@ module McpSerializer
     json = incident_times(MonitorSerializer.incident_json(incident))
     {
       id: json[:id], monitor: rule.name, condition: rule.condition_text, app: json[:app], open: incident.open?,
-      opened_at: json[:opened_at], closed_at: json[:closed_at], peak_value: json[:peak_value],
+      opened_at: json[:opened_at], closed_at: json[:closed_at], closed_reason: json[:closed_reason], peak_value: json[:peak_value],
       query: compact(rule.query), notified_at: json[:notified_at]
     }.compact
   end

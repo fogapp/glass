@@ -116,7 +116,7 @@ module Monitors
     sig { params(value: T.nilable(Float)).void }
     def close_incident(value)
       incident = @monitor.open_incident
-      incident&.update!(closed_at: @now, peak_value: [ incident.peak_value, value ].compact.max)
+      incident&.update!(closed_at: @now, closed_reason: Incident::Reason::Recovered.serialize, peak_value: [ incident.peak_value, value ].compact.max)
       write_marker("#{@monitor.name} recovered", "closed")
       Activity.record(source: "monitors", event: "monitor.recovered", summary: "#{@monitor.name} recovered", subject: @monitor,
         household_id: @monitor.household_id)

@@ -16,7 +16,7 @@ jobs:
     # ubuntu-latest to. The tag is the Ruby and the Debian the production
     # image has (Dockerfile); as root, so nothing below needs sudo.
     container:
-      image: ruby:3.4.12-bookworm
+      image: ruby:3.4.13-bookworm
     services:
       postgres:
         image: pgvector/pgvector:pg18-trixie

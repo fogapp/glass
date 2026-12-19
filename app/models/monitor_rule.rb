@@ -60,6 +60,10 @@ class MonitorRule < ApplicationRecord
 
   scope :enabled, -> { where(enabled: true) }
 
+  # Nothing evaluates a monitor that is turned off, so nothing would ever
+  # close the incident it had open.
+  after_update_commit :close_incident, if: :turned_off?
+
   sig { returns(T.nilable(Incident)) }
   def open_incident = incidents.open.order(opened_at: :desc).first
 
@@ -84,6 +88,14 @@ class MonitorRule < ApplicationRecord
   end
 
   private
+
+  sig { returns(T::Boolean) }
+  def turned_off? = saved_change_to_enabled? && !enabled
+
+  sig { void }
+  def close_incident
+    Monitors::Close.call(self, reason: Incident::Reason::MonitorDisabled)
+  end
 
   sig { void }
   def query_has_a_source

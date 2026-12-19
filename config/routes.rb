@@ -160,6 +160,8 @@ Rails.application.routes.draw do
   # revokes another app's Glass credential when the operator connects it.
   scope "fog", defaults: { format: :json } do
     resources :integrations, controller: :fog_integrations, only: %i[create show destroy], as: :fog_integrations
+    # fog-pages/1: what one of Glass's pages says, for an app given its link.
+    post "pages", controller: :fog_pages, action: :create, as: :fog_pages
   end
 
   # Console SPA fallback — every non-API, non-asset path renders the shell so

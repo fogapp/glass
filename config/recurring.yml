@@ -33,6 +33,14 @@ production: &production
     schedule: every minute
     description: <%= EvaluateMonitorsJob::DESCRIPTION.to_json %>
 
+  close_resolved_incidents:
+    class: CloseResolvedIncidentsJob
+    queue: monitor
+    # Asks Devop about each open incident's issue; a no-op until Devop is
+    # connected. Devop reads Triage every eight minutes, so five is soon enough.
+    schedule: every 5 minutes
+    description: <%= CloseResolvedIncidentsJob::DESCRIPTION.to_json %>
+
   fog_sync:
     class: FogSyncJob
     queue: fog

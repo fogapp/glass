@@ -19,8 +19,13 @@ module FogEvents
 
   sig { params(incident: Incident, monitor: MonitorRule).void }
   def self.incident_closed(incident, monitor)
+    said = case incident.closed_reason_enum
+    when Incident::Reason::MonitorDisabled then "turned off"
+    when Incident::Reason::ResolvedInDevop then "resolved in Devop"
+    else "recovered"
+    end
     publish("glass.incident.closed", incident, monitor,
-      title: "Glass: #{monitor.name} recovered", body: monitor.condition_text, value: incident.peak_value)
+      title: "Glass: #{monitor.name} #{said}", body: monitor.condition_text, value: incident.peak_value)
   end
 
   sig do

@@ -50,6 +50,7 @@ module ManagedJobs
     Definition.new(job: MaintainPartitionsJob, label: "Maintain telemetry partitions"),
     Definition.new(job: RollupMetricsJob, label: "Roll up metrics"),
     Definition.new(job: EvaluateMonitorsJob, label: "Evaluate monitors"),
+    Definition.new(job: CloseResolvedIncidentsJob, label: "Close incidents Devop resolved"),
     Definition.new(job: FogSyncJob, label: "Sync with fog"),
     Definition.new(job: EmbedSignaturesJob, label: "Place Triage's problems with think"),
     Definition.new(job: PruneOperationalDataJob, label: "Prune operational data"),

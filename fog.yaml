@@ -18,6 +18,12 @@ signin:
     operator: admin
     member: member
 
+# fog-pages/1 (fog's docs/pages-contract.md): what a finding in Triage, an
+# app or a monitor says, for an app given a link to it (Crew, when somebody
+# pastes one). FogPagesController answers it; Fog::Pages says what is read.
+pages:
+  contract: fog-pages/1
+
 # fog-integration/1 (fog's docs/integrations-contract.md): what other apps
 # connect to on their Integrations tab in fog. Fog reads this at every
 # deploy, so an offer added here reaches the installed Glass with its next
