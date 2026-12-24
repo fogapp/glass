@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useApps } from "@/hooks/useApps";
 import { NotReporting } from "@/components/settings/NotReporting";
+import { ReportingGlass } from "@/components/settings/ReportingGlass";
 import { api } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useDraft } from "@/hooks/useDraft";
@@ -43,6 +44,7 @@ export function AppsAndKeys() {
 
   return (
     <div className="space-y-8">
+      <ReportingGlass />
       <NotReporting />
       <ResourceSection
         title="Apps"

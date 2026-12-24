@@ -55,19 +55,8 @@ module Query
       const :to, Time
     end
 
-    # One series' summary for one bucket, as read from a tier.
-    class Cell < T::Struct
-      prop :n, Float, default: 0.0
-      prop :sum, Float, default: 0.0
-      prop :min, T.nilable(Float), default: nil
-      prop :max, T.nilable(Float), default: nil
-      prop :last, T.nilable(Float), default: nil
-    end
-
     # What one group holds for one bucket, folded across its series.
     class Fold < T::Struct
-      extend T::Sig
-
       prop :n, Float, default: 0.0
       prop :sum, Float, default: 0.0
       prop :min, T.nilable(Float), default: nil
@@ -78,19 +67,6 @@ module Query
       prop :sum_of_lasts, Float, default: 0.0
       prop :series, Integer, default: 0
       prop :sketch, T.nilable(Telemetry::Sketch), default: nil
-
-      sig { params(cell: Cell).void }
-      def add(cell)
-        self.n += cell.n
-        self.sum += cell.sum
-        low = cell.min
-        high = cell.max
-        self.min = [ min, low ].compact.min if low
-        self.max = [ max, high ].compact.max if high
-        self.sum_of_means += cell.sum / cell.n if cell.n.positive?
-        self.sum_of_lasts += cell.last.to_f
-        self.series += 1
-      end
     end
 
     sig { params(request: Request, context: Context).void }
@@ -279,6 +255,12 @@ module Query
 
     # group → bucket start → Fold. `step` nil folds the whole range into
     # bucket 0.
+    #
+    # Folded in the database, which answers a row per group and bucket (and
+    # per sketch index, for percentiles), never per series: a fleet-wide
+    # percentile over a week reads a thousand series, and a row per series,
+    # bucket and index was a million Ruby hashes — memory a process kept long
+    # after the chart was drawn.
     sig do
       params(series: T::Array[T::Hash[Symbol, T.untyped]], groups: T::Hash[T::Array[T.untyped], T::Array[Integer]],
         tier: Tier, step: T.nilable(Integer), sketches: T::Boolean)
@@ -286,59 +268,89 @@ module Query
     end
     def fold(series, groups, tier, step, sketches:)
       folds = T.let({}, T::Hash[T::Array[T.untyped], T::Hash[Integer, Fold]])
-      return folds if series.empty?
+      parts = segments(tier)
+      return folds if series.empty? || parts.empty?
 
-      group_of = groups.each_with_object({}) { |(group, ids), out| ids.each { |id| out[id] = group } }
-      ids = series.map { |row| row[:id] }
+      keys = groups.keys
       bucket = step ? "extract(epoch FROM date_bin('#{step} seconds', ts, TIMESTAMPTZ 'epoch'))::bigint" : "0"
 
-      # A bucket can straddle two segments (a 15-minute bucket, a 5-minute
-      # checkpoint), so each series' bucket is assembled first and only then
-      # folded into its group — otherwise a gauge read from two tiers would
-      # count as two series.
-      parts = segments(tier)
-      cells = T.let({}, T::Hash[[ Integer, Integer ], Cell])
-      parts.each do |segment|
-        summary_rows(segment, ids, bucket).each do |row|
-          cell = (cells[[ row["series_id"].to_i, row["bucket"].to_i ]] ||= Cell.new)
-          cell.n += row["n"].to_f
-          cell.sum += row["sum"].to_f
-          cell.min = [ cell.min, row["min"]&.to_f ].compact.min
-          cell.max = [ cell.max, row["max"]&.to_f ].compact.max
-          # Segments run oldest to newest, so the later one's `last` wins.
-          cell.last = row["last"].to_f unless row["last"].nil?
-        end
-      end
-      cells.each do |(series_id, at), cell|
-        ((folds[group_of[series_id]] ||= {})[at] ||= Fold.new).add(cell)
+      summary_rows(parts, groups, bucket).each do |row|
+        (folds[T.must(keys[row["grp"].to_i])] ||= {})[row["bucket"].to_i] = Fold.new(
+          n: row["n"].to_f, sum: row["sum"].to_f, min: row["min"]&.to_f, max: row["max"]&.to_f,
+          sum_of_means: row["sum_of_means"].to_f, sum_of_lasts: row["sum_of_lasts"].to_f, series: row["series"].to_i
+        )
       end
       return folds unless sketches
 
-      parts.flat_map { |segment| sketch_rows(segment, ids, bucket) }.each do |row|
-        target = ((folds[group_of[row["series_id"].to_i]] ||= {})[row["bucket"].to_i] ||= Fold.new)
+      sketch_rows(parts, groups, bucket).each do |row|
+        target = ((folds[T.must(keys[row["grp"].to_i])] ||= {})[row["bucket"].to_i] ||= Fold.new)
         (target.sketch ||= Telemetry::Sketch.new).add_bucket(row["idx"].to_i, row["cnt"].to_i)
       end
       folds
     end
 
-    sig { params(segment: Segment, ids: T::Array[Integer], bucket: String).returns(T::Array[Runner::Row]) }
-    def summary_rows(segment, ids, bucket)
+    # Each series' bucket is assembled first — across segments too, since a
+    # bucket can straddle two (a 15-minute bucket, a 5-minute checkpoint) and
+    # a gauge read from two tiers must still count as one series — and only
+    # then folded into its group, as Fold#add does: Σ of each series' mean,
+    # Σ of each series' last value (the later segment's wins), and how many
+    # series there were.
+    sig do
+      params(parts: T::Array[Segment], groups: T::Hash[T::Array[T.untyped], T::Array[Integer]], bucket: String)
+        .returns(T::Array[Runner::Row])
+    end
+    def summary_rows(parts, groups, bucket)
       statement = Statement.new
-      sql = "SELECT series_id, #{bucket} AS bucket, sum(n) AS n, sum(sum) AS sum, min(min) AS min, max(max) AS max, " \
-            "(array_agg(last ORDER BY ts DESC) FILTER (WHERE last IS NOT NULL))[1] AS last " \
-            "FROM #{segment.table} WHERE series_id IN (#{statement.bind(ids)}) " \
-            "AND ts >= #{statement.bind(segment.from)} AND ts < #{statement.bind(segment.to)} GROUP BY 1, 2"
+      members = members_sql(statement, groups)
+      ids = statement.bind(groups.values.flatten)
+      reads = parts.each_with_index.map do |segment, position|
+        "SELECT #{position} AS seg, series_id, #{bucket} AS bucket, sum(n) AS n, sum(sum) AS sum, " \
+          "min(min) AS min, max(max) AS max, " \
+          "(array_agg(last ORDER BY ts DESC) FILTER (WHERE last IS NOT NULL))[1] AS last " \
+          "FROM #{segment.table} WHERE series_id IN (#{ids}) " \
+          "AND ts >= #{statement.bind(segment.from)} AND ts < #{statement.bind(segment.to)} GROUP BY 2, 3"
+      end
+      sql = "WITH members(series_id, grp) AS (#{members}), " \
+            "parts AS (#{reads.join(' UNION ALL ')}), " \
+            "cells AS (SELECT series_id, bucket, sum(n)::float8 AS n, sum(sum) AS sum, min(min) AS min, max(max) AS max, " \
+            "(array_agg(last ORDER BY seg DESC) FILTER (WHERE last IS NOT NULL))[1] AS last " \
+            "FROM parts GROUP BY 1, 2) " \
+            "SELECT grp, bucket, sum(n) AS n, sum(sum) AS sum, min(min) AS min, max(max) AS max, " \
+            "coalesce(sum(sum / n) FILTER (WHERE n > 0), 0) AS sum_of_means, " \
+            "coalesce(sum(last), 0) AS sum_of_lasts, count(*) AS series " \
+            "FROM cells JOIN members USING (series_id) GROUP BY 1, 2"
       Runner.select(statement.to_sql(sql))
     end
 
-    sig { params(segment: Segment, ids: T::Array[Integer], bucket: String).returns(T::Array[Runner::Row]) }
-    def sketch_rows(segment, ids, bucket)
+    # A sketch is pairs of (index, count); a group's bucket is the sum of
+    # its series' counts at each index, across segments.
+    sig do
+      params(parts: T::Array[Segment], groups: T::Hash[T::Array[T.untyped], T::Array[Integer]], bucket: String)
+        .returns(T::Array[Runner::Row])
+    end
+    def sketch_rows(parts, groups, bucket)
       statement = Statement.new
-      sql = "SELECT series_id, #{bucket} AS bucket, sketch[2 * g - 1] AS idx, sum(sketch[2 * g]) AS cnt " \
-            "FROM #{segment.table} CROSS JOIN LATERAL generate_series(1, cardinality(sketch) / 2) AS g " \
-            "WHERE series_id IN (#{statement.bind(ids)}) AND sketch IS NOT NULL " \
-            "AND ts >= #{statement.bind(segment.from)} AND ts < #{statement.bind(segment.to)} GROUP BY 1, 2, 3"
+      members = members_sql(statement, groups)
+      ids = statement.bind(groups.values.flatten)
+      reads = parts.map do |segment|
+        "SELECT series_id, #{bucket} AS bucket, sketch[2 * g - 1] AS idx, sketch[2 * g] AS cnt " \
+          "FROM #{segment.table} CROSS JOIN LATERAL generate_series(1, cardinality(sketch) / 2) AS g " \
+          "WHERE series_id IN (#{ids}) AND sketch IS NOT NULL " \
+          "AND ts >= #{statement.bind(segment.from)} AND ts < #{statement.bind(segment.to)}"
+      end
+      sql = "WITH members(series_id, grp) AS (#{members}) " \
+            "SELECT grp, bucket, idx, sum(cnt) AS cnt FROM (#{reads.join(' UNION ALL ')}) AS points " \
+            "JOIN members USING (series_id) GROUP BY 1, 2, 3"
       Runner.select(statement.to_sql(sql))
+    end
+
+    # Which group each series folds into, by the group's position in
+    # `groups`: (series_id, grp) rows.
+    sig { params(statement: Statement, groups: T::Hash[T::Array[T.untyped], T::Array[Integer]]).returns(String) }
+    def members_sql(statement, groups)
+      ids = groups.values.flatten
+      positions = groups.values.each_with_index.flat_map { |members, position| [ position ] * members.size }
+      "SELECT * FROM unnest(ARRAY[#{statement.bind(ids)}]::bigint[], ARRAY[#{statement.bind(positions)}]::integer[])"
     end
 
     # ---- values ----------------------------------------------------------

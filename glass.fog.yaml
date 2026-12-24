@@ -24,10 +24,9 @@ spec:
     # The household's zone, for date bucketing. Set it to your own.
     TIME_ZONE: UTC
     RAILS_MAX_THREADS: "8"
-    JOB_CONCURRENCY: "1"
-    # Glass observes itself. The key arrives by connecting
-    # Glass on its own Integrations tab in fog once it is up; until then the
-    # agent is inert.
+    # Glass observes itself. fog won't connect an app to itself, so the key
+    # is one Glass keeps: switch on Settings › Apps › Reporting Glass and
+    # every process reports here, with no restart (SelfReport).
     GLASS_URL: http://glass
   secrets:
     - SECRET_KEY_BASE
@@ -35,7 +34,8 @@ spec:
     - AR_ENCRYPTION_DETERMINISTIC_KEY
     - AR_ENCRYPTION_KEY_DERIVATION_SALT
     # GLASS_API_KEY is not listed: fog refuses to deploy a declared secret
-    # with no value, and connecting Glass to itself adds it to the vault.
+    # with no value, and Glass keeps its own key (above). Set by hand, it
+    # wins over the kept one.
   needs:
     postgres:
       databases:

@@ -74,7 +74,9 @@ jobs:
       # The agent gem is its own project with its own suite (clients/ruby);
       # the app's bundle carries everything it needs. Its browser tests want
       # node, which this image lacks: the frontend job runs them.
-      - run: cd clients/ruby && BUNDLE_GEMFILE=../../Gemfile bundle exec rake
+      # GLASS_REQUIRE_PROFILER: a test that needs a profiling window fails
+      # rather than skips when the bundle's Vernier isn't the patched one.
+      - run: cd clients/ruby && GLASS_REQUIRE_PROFILER=1 BUNDLE_GEMFILE=../../Gemfile bundle exec rake
       # Here and not in the frontend job: it regenerates the console's
       # vocabularies with bin/rails.
       - run: bin/check-types

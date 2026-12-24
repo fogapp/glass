@@ -133,11 +133,7 @@ class ProfilerTest < Minitest::Test
   end
 
   def test_real_vernier_window_attributes_a_hot_method_to_its_transaction
-    begin
-      require "vernier"
-    rescue LoadError
-      skip "vernier not available"
-    end
+    require_usable_vernier
     Glass.reset!
     Glass.config.app_root = File.expand_path("..", __dir__)
     profiler = Glass::Profiler.new(Glass.config, Glass::Tracer.intervals)
@@ -182,11 +178,7 @@ class ProfilerTest < Minitest::Test
   end
 
   def test_profile_now_runs_once_per_id_and_tags_the_record
-    begin
-      require "vernier"
-    rescue LoadError
-      skip "vernier not available"
-    end
+    require_usable_vernier
     Glass.reset!
     Glass.config.profiling = false # the directive is off: profile_now still runs
     profiler = Glass::Profiler.new(Glass.config, Glass::Tracer.intervals)
@@ -213,11 +205,7 @@ class ProfilerTest < Minitest::Test
   end
 
   def test_no_collector_crosses_a_fork
-    begin
-      require "vernier"
-    rescue LoadError
-      skip "vernier not available"
-    end
+    require_usable_vernier
     skip "no fork" unless Process.respond_to?(:fork)
     sender = configure_glass
     Glass.config.enabled[:profiling] = true
@@ -254,11 +242,7 @@ class ProfilerTest < Minitest::Test
   end
 
   def test_closing_at_exit_stops_the_window_for_good
-    begin
-      require "vernier"
-    rescue LoadError
-      skip "vernier not available"
-    end
+    require_usable_vernier
     configure_glass
     Glass.config.enabled[:profiling] = true
     Glass.config.profile_window = 30
@@ -275,11 +259,7 @@ class ProfilerTest < Minitest::Test
   end
 
   def test_skips_quietly_when_another_vernier_profile_is_running
-    begin
-      require "vernier"
-    rescue LoadError
-      skip "vernier not available"
-    end
+    require_usable_vernier
     Glass.reset!
     profiler = Glass::Profiler.new(Glass.config, Glass::Tracer.intervals)
     ::Vernier.start_profile(mode: :wall, interval: 10_000)

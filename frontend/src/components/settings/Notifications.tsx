@@ -17,7 +17,7 @@ export function useSettings() {
   return useQuery({ queryKey: keys.settings.detail(), queryFn: () => api.get<Settings>("/app_setting") });
 }
 
-/** Settings › Notifications: where alerts go. ntfy on the fog network, typically. */
+/** Settings › Notifications: where alerts go. Horn when fog connected it; otherwise ntfy on the fog network. */
 export function Notifications() {
   const settings = useSettings();
   return (
@@ -41,7 +41,14 @@ function NtfyForm({ settings }: { settings: Settings }) {
   };
   return (
     <form onSubmit={submit} className="max-w-xl space-y-4">
-      <SectionHeader title="Push notifications" description="Monitors and incidents push through ntfy. On the fog network the server is http://ntfy." />
+      <SectionHeader
+        title="Push notifications"
+        description={
+          settings.horn_connected
+            ? "Horn is connected, so monitors notify through it: choose in Horn, under Sources, what happens when an incident opens and when a monitor recovers. ntfy below is only used when Horn doesn't take a notification."
+            : "Monitors and incidents push through ntfy. On the fog network the server is http://ntfy. Connect Horn on Glass's Integrations tab in fog to have it decide who is told, and how."
+        }
+      />
       <Input label="ntfy server" value={draft.ntfy_url} onChange={(event) => set("ntfy_url", event.target.value)} placeholder="http://ntfy" />
       <Input label="Topic" value={draft.ntfy_topic} onChange={(event) => set("ntfy_topic", event.target.value)} />
       <Input

@@ -61,6 +61,20 @@ module GlassTestSupport
     sender
   end
 
+  # For a test that needs a real profiling window. On Linux only the patched
+  # Vernier opens one (patches/vernier in fogapp/common); GLASS_REQUIRE_PROFILER=1,
+  # set in CI, whose bundle has it, turns the skip into a failure.
+  def require_usable_vernier
+    begin
+      require "vernier"
+    rescue LoadError
+      reason = "vernier not available"
+    end
+    reason ||= "this vernier is not safe to profile with" unless Glass::Profiler.new(Glass.config, Glass::Tracer.intervals).send(:stall_safe?)
+    return unless reason
+    ENV["GLASS_REQUIRE_PROFILER"] == "1" ? flunk(reason) : skip(reason)
+  end
+
   def teardown
     Glass.reset!
     super

@@ -22,6 +22,11 @@ class AppSetting < ApplicationRecord
   # An MCP token minted in fog's Settings › AI access: read-only there, and
   # everything Level 1 of the fog integration needs.
   encrypts :fog_token
+  # The ingest key Glass minted to report itself (SelfReport): kept whole,
+  # unlike every other key, because each of Glass's processes reports with
+  # it. Never serialized.
+  encrypts :self_report_token
+  belongs_to :self_report_key, class_name: "IngestKey", optional: true
 
   validates :disk_budget_mb, numericality: { only_integer: true, greater_than_or_equal_to: MIN_DISK_BUDGET_MB }
   validate :retention_days_are_known_tables

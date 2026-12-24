@@ -1,5 +1,14 @@
 #!/usr/bin/env ruby
 
+# One process, not five. In Solid Queue's default fork mode the supervisor,
+# the dispatcher, the scheduler and each worker in config/queue.yml are
+# processes of their own, each a whole copy of the app; async runs them as
+# threads of this one. Everything Glass's jobs wait on is Postgres or the
+# network, so the workers lose nothing to sharing a GVL, and a thread that
+# dies is replaced as a forked worker would be. Given here rather than in
+# the fog manifest so every way of starting the worker agrees.
+ENV["SOLID_QUEUE_SUPERVISOR_MODE"] ||= "async"
+
 require_relative "../config/environment"
 require "solid_queue/cli"
 

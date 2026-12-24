@@ -146,7 +146,13 @@ Glass.model_call(provider: "ollama", model: "qwen3:8b", duration_ms: 950, …)  
 Glass.trace_id            # the current trace id, or nil
 Glass.traceparent         # W3C header for hand-rolled propagation
 Glass.current_transaction
+Glass.connect(url: u, api_key: k)  # a key decided after boot (nil for either stops the agent)
 ```
+
+`Glass.connect` is for an app that keeps its key itself rather than in its
+environment, as Glass does when it reports itself: a new key gets a fresh
+transport (one a 401 halted stays halted), and the first connect attaches to
+Rails as the railtie would have at boot.
 
 ### Model calls
 
@@ -209,6 +215,13 @@ window.
 - Profiling costs about 2% on a CPU-bound workload at 100 Hz
   (`bench/overhead.rb`); if Vernier cannot load, the agent runs without
   profiles.
+- On Linux the agent profiles only with a Vernier that drops a late sample.
+  The published ones (through 1.13.0) abort the whole process when a thread
+  takes over five seconds to answer a sampling signal, as every thread does
+  when the machine stalls. With one of those the agent opens no profiling
+  window, `profile_now` included; everything else works. To
+  profile, an app's Gemfile names the patched one:
+  `gem "vernier", git: "https://github.com/fogapp/common", tag: "vernier-v1.13.0.2", glob: "patches/vernier/*.gemspec"`.
 
 ## Tests
 

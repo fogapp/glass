@@ -313,7 +313,7 @@ function MonitorSheet({ monitor, initial, onClose }: { monitor: Monitor | undefi
         </div>
         <div className="flex flex-wrap gap-6">
           <Toggle label="Enabled" checked={draft.enabled} onChange={(checked) => set("enabled", checked)} />
-          <Toggle label="Push through ntfy" checked={draft.notify} onChange={(checked) => set("notify", checked)} />
+          <Toggle label="Notify" checked={draft.notify} onChange={(checked) => set("notify", checked)} />
         </div>
         <Input label="Notes" value={draft.description} onChange={(event) => set("description", event.target.value)} placeholder="What to do when this fires" />
         <FormError message={save.errorMessage} />

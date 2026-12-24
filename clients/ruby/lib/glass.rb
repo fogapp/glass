@@ -209,6 +209,33 @@ module Glass
       ::Process.singleton_class.prepend(ForkHook)
     end
 
+    # Point a running process at a server and key decided after boot (an
+    # app that keeps its own key, as Glass does when it reports itself),
+    # or stop it, with nil for either. A new key gets a new transport: one
+    # a 401 halted stays halted, and what the old one buffered was for the
+    # old key. Attaches to Rails the first time, as the railtie would have
+    # at boot, which also starts the agent in servers and job runners.
+    def connect(url:, api_key:)
+      cfg = config
+      old = LOCK.synchronize do
+        previous = @transport
+        @transport = nil
+        cfg.url = url
+        cfg.api_key = api_key
+        @halted = false
+        previous
+      end
+      # A halted transport was running until the 401 stopped it.
+      was_running = old && (old.running? || old.halted)
+      old&.shutdown
+      return nil unless enabled?
+      attach_rails
+      start if was_running
+      nil
+    rescue StandardError => e
+      error("connect", e)
+    end
+
     # Drain buffers, waiting at most `timeout` seconds. Called at exit.
     def flush(timeout: 2)
       @transport&.flush(timeout: timeout, final: true)
@@ -339,6 +366,14 @@ module Glass
       Glass::Integration.attach(::Rails.application)
     rescue StandardError => e
       error("attach", e)
+    end
+
+    # What the railtie does at boot when the agent is configured by then;
+    # Integration.attach is once per process.
+    def attach_rails
+      return unless defined?(::Rails) && ::Rails.respond_to?(:application) && ::Rails.application
+      require_relative "glass/rails"
+      Glass::Integration.attach(::Rails.application)
     end
   end
 end

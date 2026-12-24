@@ -38,7 +38,18 @@ RUN apt-get update -qq && \
     apt-get update -qq && \
     apt-get install --no-install-recommends -y \
       libjemalloc2 postgresql-client-18 zstd && \
+    ln -s /usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2 /usr/local/lib/libjemalloc.so && \
     rm -rf /var/lib/apt/lists/*
+
+# Every process allocates through jemalloc, not glibc's malloc. Installed
+# alone it did nothing: without LD_PRELOAD each of Puma's threads got a glibc
+# arena that kept what it had ever held, so one wide query or a burst of
+# large ingest batches set the process's size for good (Devop learned the
+# same, 2026-12). narenas:2 keeps the arenas few across Puma's and the jobs'
+# threads; background_thread and the short decays hand freed pages back to
+# the kernel within a second or so.
+ENV LD_PRELOAD=/usr/local/lib/libjemalloc.so \
+    MALLOC_CONF=narenas:2,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0
 
 # ---- Stage 3: gems -----------------------------------------------------------
 FROM base AS build

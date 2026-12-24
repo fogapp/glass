@@ -109,6 +109,9 @@ module GeneratedPathHelpersModule
   def api_v1_run_background_job_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def api_v1_self_report_path(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def api_v1_session_path(*args); end
 
   sig { params(args: T.untyped).returns(String) }

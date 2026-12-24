@@ -160,6 +160,15 @@ export interface App {
   created_at: number;
 }
 
+/** Whether Glass reports itself (Settings › Apps), and as which app. */
+export interface SelfReport {
+  on: boolean;
+  /** Reporting with GLASS_API_KEY from Glass's environment, not a key it keeps: nothing to switch here. */
+  env: boolean;
+  /** Glass's own app, once there is one. */
+  app: App | null;
+}
+
 /** The create response carries the first key, shown this once. */
 export interface AppCreated extends App {
   ingest_key: string;
@@ -194,6 +203,8 @@ export interface Settings {
   ntfy_url: string | null;
   ntfy_topic: string;
   ntfy_token_set: boolean;
+  /** Whether fog connected Horn to Glass (HORN_URL): monitors then notify through it. */
+  horn_connected: boolean;
   last_tested_at: string | null;
   last_test_ok: boolean | null;
   last_test_message: string | null;

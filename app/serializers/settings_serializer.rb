@@ -12,6 +12,10 @@ module SettingsSerializer
       ntfy_token_set: setting.ntfy_token.present?,
       last_tested_at: setting.last_tested_at, last_test_ok: setting.last_test_ok,
       last_test_message: setting.last_test_message,
+      # Whether fog connected Horn (HORN_URL, HORN_TOKEN): monitors then
+      # notify through it, and ntfy is only where a push goes when Horn
+      # doesn't take it.
+      horn_connected: HornClient.from_env.present?,
       disk_budget_mb: setting.disk_budget_mb,
       fog: {
         url: setting.fog_url, token_set: setting.fog_token.present?, sync_enabled: setting.fog_sync_enabled,

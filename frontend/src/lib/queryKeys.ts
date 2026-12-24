@@ -45,6 +45,7 @@ export const keys = {
     list: () => [...keys.apps.all, "list"] as const,
     detail: (slug: string) => [...keys.apps.all, "detail", slug] as const,
     keys: (appId: string) => [...keys.apps.all, "keys", appId] as const,
+    selfReport: () => [...keys.apps.all, "self-report"] as const,
   },
   settings: {
     all: ["settings"] as const,

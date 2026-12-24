@@ -109,7 +109,7 @@ module Monitors
       FogEvents.incident_opened(incident, @monitor, value)
       return unless @monitor.notify
 
-      Notifier.push(title: "Glass: #{@monitor.name}", message: "#{@monitor.condition_text} — now #{value&.round(3) || 'no data'}")
+      Notifier.incident_opened(incident, @monitor, value)
       incident.update!(notified_at: @now)
     end
 
@@ -121,7 +121,7 @@ module Monitors
       Activity.record(source: "monitors", event: "monitor.recovered", summary: "#{@monitor.name} recovered", subject: @monitor,
         household_id: @monitor.household_id)
       FogEvents.incident_closed(incident, @monitor) if incident
-      Notifier.push(title: "Glass: #{@monitor.name} recovered", message: @monitor.condition_text) if @monitor.notify
+      Notifier.incident_recovered(incident, @monitor) if @monitor.notify
     end
 
     sig { params(title: String, phase: String).void }

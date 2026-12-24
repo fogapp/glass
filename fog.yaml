@@ -60,6 +60,24 @@ integrations:
     - offer: think/compute
       capabilities:
         - Triage asks the household's embedding model which problems in different apps are the same one
+    # Horn's `notify` offer sets HORN_URL and HORN_TOKEN (HornClient): a
+    # monitor that notifies tells Horn, and the household picks in Horn,
+    # signal by signal, who hears of it and how. Each is sent with its id as
+    # the notification's `category` (Notifier::SIGNALS, held to this list by
+    # spec/services/notifier_spec.rb). Unconnected, a push goes to the ntfy
+    # server in Settings › Notifications, and so does one Horn didn't take.
+    - offer: horn/notify
+      capabilities:
+        - Tell the household when a monitor starts alerting, and when it recovers
+      signals:
+        - id: incident.opened
+          title: A monitor is alerting
+          blurb: A monitor with Notify on crossed its threshold and opened an incident.
+          urgency: time-sensitive
+        - id: incident.recovered
+          title: A monitor recovered
+          blurb: A monitor that was alerting is back within its threshold. It takes the place of the alert where that was shown.
+          urgency: passive
 
 gettingStarted: |
   ## First run
@@ -74,7 +92,11 @@ gettingStarted: |
      `gem "glass", path: "vendor/gems/glass"` after rails in its Gemfile
      (vendored by `bin/sync-client` from the glass repo). Requests, SQL,
      jobs, runtime, logs and profiles arrive from the next boot.
-  3. Optional: Settings › Notifications — enter `http://ntfy` and a topic.
+  3. Optional: on Glass's own Integrations tab in fog, connect Horn's
+     Notifications. A monitor with Notify on then tells Horn, and in Horn,
+     under Sources, you choose what happens when a monitor starts alerting
+     and when it recovers. Without Horn: Settings › Notifications — enter
+     `http://ntfy` and a topic.
 
   Off fog, Settings › Apps adds an app and shows its ingest key once: set
   it as `GLASS_API_KEY` beside `GLASS_URL` by hand. A machine whose agent

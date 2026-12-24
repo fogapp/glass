@@ -18,8 +18,12 @@ module Ingest
   class ProfileStore
     extend T::Sig
 
-    # Functions and stacks together (up to 400,000 of each before).
-    CACHE_LIMIT = 800_000
+    # Functions and stacks together. An entry is ~150 bytes of heap, so this
+    # is ~45 MB when full (800,000 was ~125 MB). An hour of the fleet's
+    # profiles is under 100,000 rows, so fewer distinct stacks than that:
+    # the limit is a ceiling for a profiling storm, not the working set, and
+    # reaching it costs one indexed lookup per stack until it fills again.
+    CACHE_LIMIT = 300_000
 
     Key = T.type_alias { [ String, Integer, Integer ] } # table, app, content hash
 

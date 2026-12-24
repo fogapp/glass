@@ -11,6 +11,7 @@ RSpec.describe "Settings", type: :request do
     get "/api/v1/app_setting", headers: auth_headers(admin)
     expect(json["retention"].find { |r| r["table"] == "spans" }).to include("days" => 7, "overridden" => false)
     expect(json["disk_budget_mb"]).to eq(6144)
+    expect(json["horn_connected"]).to be(false)
 
     patch "/api/v1/app_setting", params: { ntfy_url: "http://ntfy", ntfy_token: "tk_secret", disk_budget_mb: 1024, retention_days: { spans: 3 } },
       headers: auth_headers(admin)

@@ -32,7 +32,7 @@ and an app starts reporting to it with two environment variables.
   finding links to the evidence.
 - **Explore, dashboards and monitors.** One query language for every
   signal. Pin a query to a dashboard, or put a condition on it to open
-  incidents and send notifications through [ntfy](https://ntfy.sh).
+  incidents and send notifications through Horn, or [ntfy](https://ntfy.sh).
 - **MCP server.** Coding agents can ask Glass questions like "why was this
   endpoint slow at 3 am?" through `/mcp`, with a read-only API token.
 

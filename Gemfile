@@ -22,6 +22,9 @@ gem "flare", path: "vendor/gems/flare"
 # vendor/gems/glass. Inert without GLASS_URL + GLASS_API_KEY. After `rails`:
 # its railtie only loads if Rails is already defined.
 gem "glass", path: "clients/ruby"
+# The agent's profiler, patched so a stalled machine can't make it abort the
+# app: on Linux the agent profiles with no other (PATCH.md beside it).
+gem "vernier", git: "https://github.com/fogapp/common", tag: "vernier-v1.13.0.2", glob: "patches/vernier/*.gemspec"
 
 # Household sign-in through fog's OpenID provider (fog-signin/1): the shared
 # relying party and its Rails controller. Vendored (synced from

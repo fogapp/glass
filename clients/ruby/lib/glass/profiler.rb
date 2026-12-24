@@ -26,11 +26,22 @@ module Glass
   # inside a window dies that way every time. Glass's at_exit closes the
   # profiler (#close) after the final flush, and a closed one opens no more
   # windows.
+  #
+  # Stall safety: published Vernier (through 1.13.0) aborts the process on
+  # Linux when a thread takes more than five seconds to answer its sampling
+  # signal — "VERNIER: sem_timedwait waited over 5 seconds". A machine that
+  # stalls and comes back does that to every app on it at once (2026-12-24).
+  # Nothing in Ruby can catch an abort, so on Linux no window opens, asked
+  # for or continuous, unless the Vernier loaded says it drops such a sample
+  # instead (Vernier::DROPS_LATE_SAMPLES: patches/vernier in fogapp/common).
+  # macOS waits on a different semaphore, which never aborts.
   class Profiler
     MAX_STACKS = 5_000
     MAX_HANDLED = 50
     STATES = { 0 => "running", 1 => "idle", 2 => "stalled" }.freeze
     TRUNCATED = ["(truncated)", "", 0, "app"].freeze
+
+    UnsafeVernier = Class.new(StandardError)
 
     Window = Struct.new(:collector, :started_wall, :started_mono, :deadline, :hz, :request_id)
 
@@ -138,13 +149,17 @@ module Glass
 
     def available?
       return false if @unavailable
-      return true if defined?(::Vernier::Collector)
-      require "vernier"
+      require "vernier" unless defined?(::Vernier::Collector)
+      raise UnsafeVernier, "this Vernier can abort the process after a stall; not profiling" unless stall_safe?
       true
     rescue LoadError, StandardError => e
       @unavailable = true
       Glass.error("vernier", e)
       false
+    end
+
+    def stall_safe?
+      RUBY_PLATFORM.include?("darwin") || (defined?(::Vernier::DROPS_LATE_SAMPLES) && ::Vernier::DROPS_LATE_SAMPLES)
     end
 
     def foreign_profile?

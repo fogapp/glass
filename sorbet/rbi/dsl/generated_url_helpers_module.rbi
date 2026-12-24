@@ -106,6 +106,9 @@ module GeneratedUrlHelpersModule
   def api_v1_run_background_job_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }
+  def api_v1_self_report_url(*args); end
+
+  sig { params(args: T.untyped).returns(String) }
   def api_v1_session_url(*args); end
 
   sig { params(args: T.untyped).returns(String) }

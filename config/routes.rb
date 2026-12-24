@@ -64,6 +64,8 @@ Rails.application.routes.draw do
       resources :apps, only: %i[index show create update destroy] do
         resources :ingest_keys, only: %i[index create destroy]
       end
+      # Glass reporting itself, with a key it keeps (SelfReport).
+      resource :self_report, only: %i[show update]
       # A machine connecting itself: it asks for a code, a person approves
       # it on /connect, and the machine collects a key of its own.
       resources :device_authorizations, only: %i[create show], param: :user_code do

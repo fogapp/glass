@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -89,7 +89,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_000001) do
     t.jsonb "retention_days", default: {}, null: false
     t.datetime "updated_at", null: false
     t.string "triage_embedding_model"
+    t.uuid "self_report_key_id"
+    t.text "self_report_token"
+    t.string "self_report_url"
     t.index "(true)", name: "index_app_settings_singleton", unique: true
+    t.index ["self_report_key_id"], name: "index_app_settings_on_self_report_key_id"
   end
 
   create_table "apps", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -315,6 +319,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_000001) do
   add_foreign_key "activity_entries", "households", on_delete: :cascade
   add_foreign_key "api_sessions", "users", on_delete: :cascade
   add_foreign_key "api_tokens", "users", on_delete: :cascade
+  add_foreign_key "app_settings", "ingest_keys", column: "self_report_key_id", on_delete: :nullify
   add_foreign_key "apps", "households", on_delete: :cascade
   add_foreign_key "dashboards", "households", on_delete: :cascade
   add_foreign_key "device_authorizations", "households"

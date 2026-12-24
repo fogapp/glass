@@ -182,8 +182,16 @@ real server.
 background thread, bounded buffers, drop on overflow, never retry into a
 dead server, honour 429, stop on 401, rescue everything. Its one runtime
 dependency is `vernier` (the gemspec explains why a dependency-free
-profiler cannot be right). It has its own minitest suite and is excluded
-from the app's Sorbet run. Glass vendors it by path and observes itself.
+profiler cannot be right). On Linux it profiles only with the patched
+Vernier (`patches/vernier` in github.com/fogapp/common, pinned in the
+Gemfile): the published ones abort their host after
+a machine stall. It has its own minitest suite and is excluded
+from the app's Sorbet run. Glass vendors it by path and observes itself
+with a key it keeps rather than one in its environment — fog won't connect
+an app to itself: Settings › Apps › Reporting Glass mints it (`SelfReport`,
+`AppSetting#self_report_token`), and each process hands it to
+`Glass.connect` before its next request or job. A `GLASS_API_KEY` in the
+environment wins.
 
 ## Agents read through MCP
 
@@ -264,7 +272,11 @@ screen should lead to the rows behind it.
 ## Configuration belongs in the UI
 
 Credentials (ntfy, fog) are entered in Settings, `encrypts`-ed, never
-serialized back. Agent behaviour is set per app in Settings › Apps and
+serialized back. What fog mints is not: Devop's, think's and Horn's
+(`HORN_URL`, `HORN_TOKEN`, from connecting Horn's `notify` offer) arrive in
+the environment. A monitor that notifies tells Horn when it is connected
+(`Notifier`, `HornClient`), by the signals `fog.yaml` declares under that
+want; ntfy is where a push goes without Horn, or when Horn didn't take it. Agent behaviour is set per app in Settings › Apps and
 delivered as directives — never by env var in the reporting app. Env vars
 are for what fog must inject to boot.
 

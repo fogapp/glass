@@ -5,11 +5,13 @@
 #   2. Solid Queue has NO queue exclusion, so every queue a job targets must
 #      be enumerated here — a job enqueued to a missing queue never runs.
 #
-# Two worker processes, not one per queue: every Solid Queue process holds
-# its own polling and heartbeat connections on the shared Postgres cluster
-# (plus one per busy thread, on each database it touches) and a few hundred
-# MB of RSS. A worker claims from its queues in the order listed, so each
-# list is a priority order.
+# Two workers, not one per queue: every Solid Queue worker holds its own
+# polling and heartbeat connections on the shared Postgres cluster (plus one
+# per busy thread, on each database it touches). bin/jobs runs the
+# supervisor in async mode, so the workers, the dispatcher and the scheduler
+# are threads of one process rather than a few hundred MB of RSS each — and
+# `processes:` would be ignored, so there is none. A worker claims from its
+# queues in the order listed, so each list is a priority order.
 #
 # Ingest is not here at all: it is synchronous in the web process and must
 # never depend on the worker. What the worker does for it — tomorrow's
@@ -44,13 +46,11 @@ default: &default
         - fog
         - default
       threads: 3
-      processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 1
     - queues:
         - rollup
         - backup
       threads: 1
-      processes: 1
       polling_interval: 2
 
 development:

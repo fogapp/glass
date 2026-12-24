@@ -6,6 +6,7 @@
 
 
 class AppSetting
+  include GeneratedAssociationMethods
   include GeneratedAttributeMethods
   extend CommonRelationMethods
   extend GeneratedRelationMethods
@@ -407,6 +408,35 @@ class AppSetting
 
     sig { returns(::AppSetting) }
     def third_to_last!; end
+  end
+
+  module GeneratedAssociationMethods
+    sig { params(args: T.untyped, blk: T.untyped).returns(::IngestKey) }
+    def build_self_report_key(*args, &blk); end
+
+    sig { params(args: T.untyped, blk: T.untyped).returns(::IngestKey) }
+    def create_self_report_key(*args, &blk); end
+
+    sig { params(args: T.untyped, blk: T.untyped).returns(::IngestKey) }
+    def create_self_report_key!(*args, &blk); end
+
+    sig { returns(T.nilable(::IngestKey)) }
+    def reload_self_report_key; end
+
+    sig { void }
+    def reset_self_report_key; end
+
+    sig { returns(T.nilable(::IngestKey)) }
+    def self_report_key; end
+
+    sig { params(value: T.nilable(::IngestKey)).void }
+    def self_report_key=(value); end
+
+    sig { returns(T::Boolean) }
+    def self_report_key_changed?; end
+
+    sig { returns(T::Boolean) }
+    def self_report_key_previously_changed?; end
   end
 
   module GeneratedAssociationRelationMethods
@@ -1523,6 +1553,15 @@ class AppSetting
     def restore_retention_days!; end
 
     sig { void }
+    def restore_self_report_key_id!; end
+
+    sig { void }
+    def restore_self_report_token!; end
+
+    sig { void }
+    def restore_self_report_url!; end
+
+    sig { void }
     def restore_triage_embedding_model!; end
 
     sig { void }
@@ -1700,6 +1739,24 @@ class AppSetting
     def saved_change_to_retention_days?(from: T.unsafe(nil), to: T.unsafe(nil)); end
 
     sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def saved_change_to_self_report_key_id; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def saved_change_to_self_report_key_id?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def saved_change_to_self_report_token; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def saved_change_to_self_report_token?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def saved_change_to_self_report_url; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def saved_change_to_self_report_url?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
     def saved_change_to_triage_embedding_model; end
 
     sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
@@ -1710,6 +1767,141 @@ class AppSetting
 
     sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
     def saved_change_to_updated_at?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_key_id; end
+
+    sig { params(value: T.nilable(::String)).returns(T.nilable(::String)) }
+    def self_report_key_id=(value); end
+
+    sig { returns(T::Boolean) }
+    def self_report_key_id?; end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_key_id_before_last_save; end
+
+    sig { returns(T.untyped) }
+    def self_report_key_id_before_type_cast; end
+
+    sig { returns(T::Boolean) }
+    def self_report_key_id_came_from_user?; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def self_report_key_id_change; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def self_report_key_id_change_to_be_saved; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def self_report_key_id_changed?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_key_id_in_database; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def self_report_key_id_previous_change; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def self_report_key_id_previously_changed?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_key_id_previously_was; end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_key_id_was; end
+
+    sig { void }
+    def self_report_key_id_will_change!; end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_token; end
+
+    sig { params(value: T.nilable(::String)).returns(T.nilable(::String)) }
+    def self_report_token=(value); end
+
+    sig { returns(T::Boolean) }
+    def self_report_token?; end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_token_before_last_save; end
+
+    sig { returns(T.untyped) }
+    def self_report_token_before_type_cast; end
+
+    sig { returns(T::Boolean) }
+    def self_report_token_came_from_user?; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def self_report_token_change; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def self_report_token_change_to_be_saved; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def self_report_token_changed?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_token_in_database; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def self_report_token_previous_change; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def self_report_token_previously_changed?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_token_previously_was; end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_token_was; end
+
+    sig { void }
+    def self_report_token_will_change!; end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_url; end
+
+    sig { params(value: T.nilable(::String)).returns(T.nilable(::String)) }
+    def self_report_url=(value); end
+
+    sig { returns(T::Boolean) }
+    def self_report_url?; end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_url_before_last_save; end
+
+    sig { returns(T.untyped) }
+    def self_report_url_before_type_cast; end
+
+    sig { returns(T::Boolean) }
+    def self_report_url_came_from_user?; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def self_report_url_change; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def self_report_url_change_to_be_saved; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def self_report_url_changed?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_url_in_database; end
+
+    sig { returns(T.nilable([T.nilable(::String), T.nilable(::String)])) }
+    def self_report_url_previous_change; end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def self_report_url_previously_changed?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_url_previously_was; end
+
+    sig { returns(T.nilable(::String)) }
+    def self_report_url_was; end
+
+    sig { void }
+    def self_report_url_will_change!; end
 
     sig { returns(T.nilable(::String)) }
     def triage_embedding_model; end
@@ -1863,6 +2055,15 @@ class AppSetting
 
     sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
     def will_save_change_to_retention_days?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def will_save_change_to_self_report_key_id?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def will_save_change_to_self_report_token?(from: T.unsafe(nil), to: T.unsafe(nil)); end
+
+    sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
+    def will_save_change_to_self_report_url?(from: T.unsafe(nil), to: T.unsafe(nil)); end
 
     sig { params(from: T.untyped, to: T.untyped).returns(T::Boolean) }
     def will_save_change_to_triage_embedding_model?(from: T.unsafe(nil), to: T.unsafe(nil)); end
